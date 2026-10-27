@@ -1,0 +1,8 @@
+secrets.ts
+state
+state-fake
+logs
+logs-fake
+node_modules
+.git
+docs

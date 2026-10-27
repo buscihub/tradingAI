@@ -1,0 +1,48 @@
+// Tutti i numeri del trader. Cambiali qui; la gabbia (cage.ts) li legge da qui.
+
+export const PAPER_ENDPOINT = "https://paper-api.alpaca.markets";
+export const DATA_ENDPOINT = "https://data.alpaca.markets";
+
+export const config = {
+  // Soldi finti: il conto paper si imposta a questa cifra col "Reset" su Alpaca.
+  startCapital: 500,
+  // Versamento mensile simulato (solo broker finto: Alpaca paper non accetta versamenti).
+  monthlyDeposit: 150,
+  minOrderUsd: 1,
+
+  timezone: "Europe/Rome",
+  // Sveglie in ora di Roma. Nel weekend e nei festivi solo il briefing.
+  slots: [
+    { id: "0900", time: "09:00", name: "briefing", orders: false },
+    { id: "1540", time: "15:40", name: "apertura", orders: true },
+    { id: "1830", time: "18:30", name: "metà seduta", orders: true },
+    { id: "2140", time: "21:40", name: "chiusura", orders: true },
+  ],
+  // Oltre questo ritardo una sveglia non si recupera: un ordine di ore fa non ha più senso.
+  maxLateMinutes: 60,
+
+  cage: {
+    // Nucleo: accumulo lento. Tattica: piccola quota attiva con stop loss.
+    core: ["VT", "VOO", "BND", "SCHD", "GLD"],
+    tactical: ["QQQ", "IWM", "TLT"],
+    coreMaxPct: 0.35,
+    tacticalMaxPct: 0.05,
+    tacticalTotalMaxPct: 0.15,
+    maxPositions: 6,
+    tacticalStopPct: 0.04,
+    // Nel nucleo non si vende da soli: sotto questa soglia c'è solo un allarme.
+    coreAlertPct: 0.10,
+  },
+
+  brokerRetries: 3,
+  brokerTimeoutMs: 30_000,
+  brainTimeoutMs: 120_000,
+  telegramTimeoutMs: 10_000,
+  // Un lucchetto più vecchio di così è di una sveglia morta anche se il PID esiste ancora.
+  lockMaxAgeMs: 15 * 60_000,
+  statusPort: 8787,
+};
+
+export type Config = typeof config;
+export type Slot = (typeof config.slots)[number];
+export const universe = (c: Config = config) => [...c.cage.core, ...c.cage.tactical];

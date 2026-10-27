@@ -1,0 +1,21 @@
+{
+  "name": "trader-studente",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "once": "bun run src/cli.ts once",
+    "schedule": "bun run src/cli.ts schedule",
+    "status": "bun run src/cli.ts status",
+    "reconcile": "bun run src/cli.ts reconcile",
+    "demo:1": "bun run src/demo.ts 1",
+    "demo:2": "bun run src/demo.ts 2",
+    "demo:3": "bun run src/demo.ts 3",
+    "demo:4": "bun run src/demo.ts 4",
+    "demo:5": "bun run src/demo.ts 5"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.4"
+  }
+}

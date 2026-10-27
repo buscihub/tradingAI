@@ -1,0 +1,7 @@
+secrets.ts
+state/
+state-fake/
+logs/
+logs-fake/
+node_modules/
+.DS_Store

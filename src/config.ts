@@ -34,6 +34,20 @@ export const config = {
     coreAlertPct: 0.10,
   },
 
+  // Dati di mercato cripto: endpoint pubblici di Bybit, nessuna chiave.
+  market: {
+    baseUrl: "https://api.bybit.com",
+    // USDC o USDT: da verificare quale è tradabile col tuo account (MiCA limita USDT in UE).
+    quote: "USDC",
+    coins: ["BTC", "ETH", "SOL"],
+    // Minuti di una candela (Bybit: 1, 3, 5, 15, 30, 60, 120, 240, 360, 720).
+    interval: "60",
+    maxCandles: 500,
+    // Bybit limita la frequenza: mai più di una richiesta al secondo.
+    minRequestGapMs: 1000,
+    timeoutMs: 10_000,
+  },
+
   brokerRetries: 3,
   brokerTimeoutMs: 30_000,
   brainTimeoutMs: 120_000,

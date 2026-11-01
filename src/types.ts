@@ -1,5 +1,15 @@
 export type Side = "buy" | "sell";
 
+// Candela normalizzata: `time` è l'apertura in secondi UTC.
+export interface Candle {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  time: number;
+}
+
 export interface Account {
   equity: number;
   cash: number;

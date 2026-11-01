@@ -1,0 +1,96 @@
+# Architettura
+
+Bun + TypeScript, **nessuna dipendenza** oltre a `bun-types`: solo `fetch` e le API di Bun/Node.
+La specifica completa è [CONTRATTO.md](../CONTRATTO.md); la tabella di marcia in [DESIGN_DOC.md](DESIGN_DOC.md), le scelte e il loro perché in [adr/](adr/).
+
+## Il giro di una sveglia
+
+```mermaid
+flowchart TD
+    A[cli.ts: once / schedule] --> B[wake.ts: runWake]
+    B --> L{lock.ts: lucchetto}
+    L -- occupato --> X[esce]
+    L -- libero o stantio --> D[Broker: conto, posizioni, ordini 48h, orologio]
+    D -- se stantio --> R[riconcilia: quali ordini della sveglia morta sono partiti]
+    D --> T[baton.ts: testimone precedente]
+    R --> T
+    T --> BR[Brain: decisione JSON]
+    BR --> C[cage.ts: applyCage]
+    C --> O[Broker: submitOrder con id deterministico]
+    O --> W[baton.ts: scrive testimone atomico]
+    W --> N[Notifier: resoconto Telegram]
+```
+
+## Moduli
+
+| File | Responsabilità |
+|---|---|
+| `cli.ts` | comandi `once`, `schedule`, `status`, `reconcile`; con `--fake` usa i finti e cartelle separate (`state-fake/`, `logs-fake/`) |
+| `wake.ts` | il giro della sveglia: lucchetto, letture con 3 tentativi, riconciliazione, cervello, gabbia, invio, testimone, resoconto |
+| `cage.ts` | la gabbia: funzione pura, nessun I/O. Universo, tetti per titolo e per la tattica, max titoli, niente margine, stop loss forzato |
+| `llm.ts` | il cervello: `claude -p` senza strumenti, risposta con `--json-schema`, validazione con `parseDecision`. `FakeBrain` per le prove |
+| `alpaca.ts` | broker reale (API REST v2). `assertPaper` rifiuta qualsiasi endpoint che non sia quello paper |
+| `fakeBroker.ts` | broker finto persistito su file: prezzi deterministici, frazioni, versamenti, id doppi rifiutati |
+| `baton.ts` | il testimone: validazione, lettura tollerante (corrotto = assente), scrittura atomica + copia in `history/` |
+| `lock.ts` | il lucchetto: creazione esclusiva (`wx`), presa atomica di un lucchetto stantio via `rename` |
+| `time.ts` | ora di Roma, sveglie dovute, sveglie saltate, id della sveglia |
+| `notify.ts` | Telegram, console e memoria (per i test). Non blocca mai la sveglia |
+| `log.ts` | log su file per sveglia; `redact` toglie le chiavi registrate da ogni testo |
+| `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
+| `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. Non ancora collegato alla sveglia |
+| `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. Non ancora collegato alla sveglia |
+| `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
+| `types.ts` | tipi condivisi e interfacce |
+| `demo.ts` | le cinque demo senza chiavi |
+
+## Le tre interfacce
+
+Ogni servizio esterno sta dietro un'interfaccia piccola, con una versione vera e una finta.
+È quello che permette di testare tutto senza rete.
+
+```ts
+interface Broker {            // AlpacaBroker · FakeBroker
+  getAccount(); getPositions(); getRecentOrders(hours); getClock();
+  getQuotes(symbols); getOrderByClientId(id); submitOrder(o);
+  deposit?(amount);           // solo il finto
+}
+interface Brain { name; decide(ctx): Promise<Decision> }   // ClaudeBrain · FakeBrain
+interface Notifier { send(text) }                          // Telegram · Console · Memory
+```
+
+`mercato.ts` segue la stessa idea con un `fetch` iniettabile nelle opzioni.
+
+## Stato su disco
+
+| Percorso | Cosa |
+|---|---|
+| `state/baton.json` | ultimo testimone: riassunto, ragionamento, prossima mossa, ordini, conto, versato |
+| `state/history/<runId>.json` | una copia per ogni sveglia (alimenta la pagina di stato) |
+| `state/run.lock` | presente solo durante una sveglia; se resta, la sveglia è morta |
+| `logs/<runId>.log` | log della sveglia, chiavi oscurate |
+
+Ogni scrittura è atomica: file temporaneo e poi `rename`.
+
+## Garanzie principali
+
+- **Idempotenza**: id ordine `AAAA-MM-GG-HHMM-SIMBOLO-lato`; prima dell'invio si cerca sul broker, dopo un
+  errore di rete si ricontrolla per id (arrivato / non partito / esito sconosciuto).
+- **Mercato ricontrollato prima di ogni invio**, perché un cervello lento può superare la chiusura.
+- **Degrado controllato**: senza cervello gira solo lo stop loss; senza broker la sveglia fallisce pulita
+  e rilascia il lucchetto; senza Telegram scrive nel log e va avanti.
+
+## Test
+
+`bun test`: 61 test, tutti con broker, cervello e rete finti.
+
+- `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
+  (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
+- `test/mercato.test.ts` (12): parsing delle candele, solo candele chiuse, aggiornamento incrementale,
+  file corrotto, buchi, limite di frequenza, nessuna chiave nelle richieste.
+- `test/indicatori.test.ts` (22): medie, RSI, rapporto di volume e incrocio su serie scritte a mano, dati insufficienti.
+
+## Aggiungere un pezzo
+
+1. Se parla con l'esterno: un'interfaccia o un `fetch` iniettabile, più un finto.
+2. Numeri in `config.ts`, regole di rischio in codice puro (come `cage.ts`), non nel prompt.
+3. Un test per ogni comportamento e uno per ogni guasto plausibile.

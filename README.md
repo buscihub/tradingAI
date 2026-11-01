@@ -2,8 +2,26 @@
 
 Un trader automatico a soldi **finti** pensato per chi inizia a mettere da parte i primi risparmi:
 parte da poco capitale (500 $), nucleo di ETF diversificati + una piccola parte tattica con stop loss.
+Un modello linguistico propone gli ordini, una "gabbia" di regole nel codice decide cosa passa.
 Basato su "Il mio trader in quattro passi" di Giuseppe Castagna (`docs/claude-trader.pdf`), adattato:
 la specifica sta in [CONTRATTO.md](CONTRATTO.md). Non è consulenza finanziaria.
+
+**Stack**: Bun + TypeScript (zero dipendenze) · Claude Code headless come cervello · Alpaca paper API · Telegram · Docker
+
+**Punti tecnici**
+- Il modello propone, il codice dispone: rischio gestito da una funzione pura e testata, non dal prompt.
+- Nessun ordine doppio anche con crash o doppio lancio: id deterministici, lucchetto atomico, riconciliazione col broker.
+- Ogni sveglia parte senza memoria: verità dal broker e da un "testimone" scritto in modo atomico.
+- 39 test offline con broker, cervello e rete finti, compreso un `SIGKILL` reale a metà sveglia.
+
+**Documentazione**: [come funziona](docs/come-funziona.md) (senza codice) · [architettura](docs/architettura.md) ·
+[specifica e tabella di marcia](docs/DESIGN_DOC.md) · [decisioni (ADR)](docs/adr/) · [changelog](docs/CHANGELOG.md)
+
+**Direzione del progetto (2026-11-01)**: il progetto diventa un trading bot **cripto su Bybit** (BTC, ETH, SOL in USDC),
+costruito secondo la guida TradingLab: prima un portafoglio simulato confrontato con tre buy and hold, poi, solo con un
+verdetto positivo, pochi euro veri. **Si opera solo su Bybit** ([ADR-0008](docs/adr/0008-bybit-unica-piattaforma.md)):
+il trader ETF su Alpaca descritto qui sotto è archiviato e il suo codice resta come base da riusare.
+Fatto finora: dati di mercato Bybit (`src/mercato.ts`). Piano completo: [DESIGN_DOC §5](docs/DESIGN_DOC.md).
 
 ## Come funziona
 
@@ -25,7 +43,7 @@ e avvisa su Telegram.
 ## Provarlo subito (senza chiavi)
 
 ```sh
-bun test                          # 27 test
+bun test                          # 39 test
 bun run once --fake --slot 1540   # una sveglia di prova, broker e cervello finti
 bun run status --fake
 bun run demo:1                    # giornata intera · :2 doppio ordine · :3 sveglia interrotta · :4 macchina spenta · :5 gabbia e stop

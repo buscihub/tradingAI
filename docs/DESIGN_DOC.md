@@ -101,7 +101,8 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - **Uscita:** candele chiuse aggiornate senza buchi né doppioni, verificato dai test. Quota **USDC** (Q2).
 
 **Fase 2 · Strategia**
-- [ ] 2.1 Indicatori calcolati sulle candele chiuse (A8)
+- [x] 2.1 Indicatori calcolati sulle candele chiuse (A8). Convenzioni non nella guida: RSI 50 su serie piatta e 100
+  senza perdite; incrocio anche da valori uguali sulla penultima candela (`src/indicatori.ts`)
 - [ ] 2.2 Configurazione della strategia: ingresso, uscita, gestione del rischio (A9). Valori di partenza da mettere alla
   prova: stop −6/−8% (−4% su cripto scatta di continuo), presa di profitto +8/+12%, uscita per tempo, perdita massima
   giornaliera, leva 1x, commissione spot Bybit del conto dell'autore (0,25% per lato, vista sul sito il 2026-11-01) +

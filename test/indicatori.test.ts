@@ -61,8 +61,12 @@ describe("rapporto di volume", () => {
 });
 
 describe("incrocio", () => {
-  test("verso l'alto", () => expect(incrocio([1, 2, 3], [2, 2, 2])).toBe("su"));
-  test("verso il basso", () => expect(incrocio([3, 2, 1], [2, 2, 2])).toBe("giu"));
+  test("verso l'alto partendo da uguali", () => expect(incrocio([1, 2, 3], [2, 2, 2])).toBe("su"));
+  test("verso il basso partendo da uguali", () => expect(incrocio([3, 2, 1], [2, 2, 2])).toBe("giu"));
+  test("incrocio netto, da sotto a sopra e viceversa", () => {
+    expect(incrocio([1, 3], [2, 2])).toBe("su");
+    expect(incrocio([3, 1], [2, 2])).toBe("giu");
+  });
   test("a sempre sopra → niente", () => expect(incrocio([5, 6, 7], [2, 2, 2])).toBeNull());
   test("uguali su entrambe le candele → niente", () => expect(incrocio([2, 2], [2, 2])).toBeNull());
   test("null negli ultimi due punti → niente", () => {

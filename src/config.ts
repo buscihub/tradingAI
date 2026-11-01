@@ -34,9 +34,10 @@ export const config = {
     coreAlertPct: 0.10,
   },
 
-  // Dati di mercato cripto: endpoint pubblici di Bybit, nessuna chiave.
+  // Dati di mercato cripto: endpoint pubblici di Bybit EU, nessuna chiave.
+  // Bybit EU ha un libro ordini suo, diverso da api.bybit.com: si misura dove si opera (ADR-0013).
   market: {
-    baseUrl: "https://api.bybit.com",
+    baseUrl: "https://api.bybit.eu",
     // USDC o USDT: da verificare quale è tradabile col tuo account (MiCA limita USDT in UE).
     quote: "USDC",
     coins: ["BTC", "ETH", "SOL"],

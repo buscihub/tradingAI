@@ -9,6 +9,19 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 2 · Strategia
 
+### 2026-11-01 — Task 2.1: indicatori
+
+- Nuovo modulo `src/indicatori.ts`, funzioni pure sulle candele chiuse: `sma`/`smaSerie`, `ema`/`emaSerie` (seme = media semplice dei primi n), `rsi` con smorzamento di Wilder, `rapportoVolume` (ultima candela esclusa dalla media), `incrocio` ("su", "giu" o null).
+- Dati insufficienti o non finiti: risultato null, mai NaN.
+- 22 test in `test/indicatori.test.ts` su serie scritte a mano.
+- Verificato a mano contro TradingView: ETH/USDC 30m su Bybit EU (prezzi, EMA 7/14/28, RSI 14 = 35,69) ed ETH/USDC 1h su Bybit globale (prezzi, volumi, EMA 9, RSI 14), uguali al centesimo. Non ancora usato dal valutatore né dalla sveglia.
+
+### 2026-11-01 — Manutenzione: dati da Bybit EU
+
+- `src/config.ts`: `market.baseUrl` da `api.bybit.com` (globale) a `api.bybit.eu`, il mercato del conto dell'autore.
+- Nuovo ADR-0013; ADR-0007, regola 2 del §2, task 2.2 (commissione 0,25% per lato) e `docs/architettura.md` allineati.
+- Verificato a mano: candela ETH/USDC 30m delle 20:00 UTC, prezzi, EMA 7/14/28 e RSI 14 uguali al grafico di bybit.eu.
+
 ### 2026-11-01 — Manutenzione: decisioni di progetto (solo Bybit)
 
 - `docs/DESIGN_DOC.md`: obiettivo riscritto (bot cripto su Bybit, circa 120 €, BTC/ETH/SOL in USDC, guadagni in stablecoin); regole §2 aggiornate (solo Bybit, le regole decidono, tre benchmark, leva massima 2x, chiave senza prelievo, costi sempre dentro).

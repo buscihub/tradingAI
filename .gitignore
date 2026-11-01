@@ -7,11 +7,10 @@ node_modules/
 .DS_Store
 study/
 
-# Solo il codice va su Git: documentazione, guida, configurazione del metodo e script di controllo restano locali.
-# Eccezione: CHANGELOG e DESIGN_DOC restano visibili a Git, perché il controllo dei task li legge dal diff.
-docs/*
-!docs/CHANGELOG.md
-!docs/DESIGN_DOC.md
+# Documentazione su Git (fa parte del portfolio), tranne le guide di G. Castagna: testo estratto e PDF restano locali.
+docs/guida/
+docs/*.pdf
+# Configurazione del metodo e script di controllo restano locali.
 CLAUDE.md
 .claude/
 scripts/

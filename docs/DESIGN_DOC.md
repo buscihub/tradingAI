@@ -29,7 +29,8 @@ Fase 7; leva oltre 2x (ADR-0010).
 
 1. **Solo simulato finché il verdetto non è positivo.** Il passaggio ai soldi veri è la Fase 9 e richiede l'uscita della
    Fase 7. Il codice della Fase 0 resta bloccato sull'endpoint paper di Alpaca e non si usa per operare.
-2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici, ordini (Fase 9) dall'API v5 spot.
+2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici di Bybit EU (`api.bybit.eu`, ADR-0013),
+   ordini (Fase 9) dall'API v5 spot.
 3. **Le regole decidono, il modello no** (ADR-0009): il segnale nasce da una funzione pura e deterministica; il modello
    può solo commentare, mai proporre ordini o parametri.
 4. **Il confronto con il non fare niente è sempre visibile**: tre benchmark buy and hold dal primo giorno (ADR-0011).
@@ -103,7 +104,8 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - [ ] 2.1 Indicatori calcolati sulle candele chiuse (A8)
 - [ ] 2.2 Configurazione della strategia: ingresso, uscita, gestione del rischio (A9). Valori di partenza da mettere alla
   prova: stop −6/−8% (−4% su cripto scatta di continuo), presa di profitto +8/+12%, uscita per tempo, perdita massima
-  giornaliera, leva 1x, commissione spot Bybit del conto dell'autore + slippage
+  giornaliera, leva 1x, commissione spot Bybit del conto dell'autore (0,25% per lato, vista sul sito il 2026-11-01) +
+  slippage stimato sul libro sottile di Bybit EU (ADR-0013)
 - [ ] 2.3 Valutatore: candele + configurazione → segnale, deterministico, una valutazione per coin (A10)
 - **Uscita:** due valutazioni con gli stessi argomenti danno lo stesso risultato (guida, Parte 5.3).
 
@@ -166,6 +168,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0010 | Leva moderata | 1x di default, massimo 2x, solo dopo un verdetto positivo a 1x |
 | ADR-0011 | Tre benchmark | Solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL |
 | ADR-0012 | Dashboard in Bun puro | Schede in HTML e SVG dal server Bun, niente Next.js né dipendenze npm |
+| ADR-0013 | Dati da Bybit EU | Candele da `api.bybit.eu`: il conto è su Bybit EU, libro ordini diverso dal globale |
 
 ## 7. Domande aperte
 

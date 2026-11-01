@@ -1,0 +1,46 @@
+# Changelog — traderAI
+
+Diario di cosa è stato fatto, in ordine cronologico (più recente in cima). **Non spiega il perché** delle scelte
+tecniche — quello sta negli ADR (`docs/adr/`) — registra **cosa è cambiato e quando**.
+
+Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiato.
+
+---
+
+## Fase 2 · Strategia
+
+### 2026-11-01 — Manutenzione: decisioni di progetto (solo Bybit)
+
+- `docs/DESIGN_DOC.md`: obiettivo riscritto (bot cripto su Bybit, circa 120 €, BTC/ETH/SOL in USDC, guadagni in stablecoin); regole §2 aggiornate (solo Bybit, le regole decidono, tre benchmark, leva massima 2x, chiave senza prelievo, costi sempre dentro).
+- Fase 0 archiviata, task 0.8 annullato. Nuove Fasi 6-9 (scout settimanale, verdetto e affinamento, leva simulata, Live su Bybit) con i loro task; task 2.2, 2.3, 3.1, 3.3, 4.1, 4.3, 5.2 precisati.
+- Domande Q1-Q4 risposte, Q6 superata; nuove Q7 (leva sul conto Bybit UE) e Q8 (tasse).
+- Nuovi ADR-0008 (Bybit unica piattaforma), 0009 (le regole decidono), 0010 (leva moderata), 0011 (tre benchmark); ADR-0007 completato.
+- Q5 risposta: dashboard in Bun puro, senza Next.js (ADR-0012). Task 5.1 senza dipendenza da Q5.
+- `CLAUDE.md` e `README.md` allineati.
+
+### 2026-11-01 — Manutenzione: metodo officina
+
+- Adottato il plugin officina: `.claude/officina.json`, `docs/DESIGN_DOC.md` (regole §2, fasi §5, task §5.1, ADR §6, domande §7), questo changelog, `scripts/check-task-docs.mjs`.
+- Decisioni registrate come ADR-0001…0007 in `docs/adr/`, con `TEMPLATE.md`. Documentazione da portfolio: `README.md`, `docs/come-funziona.md`, `docs/architettura.md`.
+- Testo delle guide estratto dai PDF in `docs/guida/`, una parte per file.
+- Rimossi `docs/STATO.md` e le automazioni locali sostituite dal plugin (`tappa`, `rompilo`, `documentarista`); resta `verifica`.
+
+---
+
+## Fase 1 · Dati di mercato
+
+### 2026-11-01 — Task 1.1: candele Bybit
+
+- Nuovo modulo `src/mercato.ts`: candele chiuse dagli endpoint pubblici Bybit (`/v5/market/kline`, `/v5/market/tickers`), nessuna chiave, una richiesta al secondo, aggiornamento incrementale su file, errori non fatali.
+- Configurazione `market` in `src/config.ts` (quota USDC, candele da un'ora, BTC/ETH/SOL); tipo `Candle` in `src/types.ts`.
+- 12 test in `test/mercato.test.ts`. Non ancora collegato alla sveglia.
+
+---
+
+## Fase 0 · Trader ETF
+
+### 2026-10-27 — Task 0.1-0.7: trader per studente
+
+- Contratto (`CONTRATTO.md`), configurazione, gabbia, testimone, lucchetto, giro della sveglia, broker Alpaca paper e finto, cervello `claude -p` e finto, Telegram, pagina di stato, demo 1-5, Dockerfile.
+- 27 test in `test/trader.test.ts`, compresi i dieci del contratto e i sei guasti del rompilo.
+- Mai provato con Alpaca e Telegram veri: resta il task 0.8.

@@ -9,6 +9,14 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 2 · Strategia
 
+### 2026-11-13 — Task 2.3: valutatore
+
+- Nuovo modulo `src/valutatore.ts`: `valuta(mercato, candele, posizione, strategia)` pura, restituisce un `Segnale` (compra/vendi, prezzo, motivo in italiano, condizioni misurate) o `null`. Tipi esportati `PosizioneAperta`, `Condizione`, `Segnale`, e `fmt` per i numeri all'italiana.
+- Ingresso: RSI sotto soglia, media breve che incrocia sopra la lunga sull'ultima candela e rapporto di volume sufficiente, tutte e tre insieme; un indicatore incalcolabile dà `null`.
+- Uscita sulla chiusura, in ordine stop, presa di profitto, tempo (candele trascorse dall'ingresso); il motivo riporta anche il netto stimato dopo i costi. Il movimento si arrotonda a 6 decimali prima del confronto, così una chiusura esattamente alla soglia fa scattare lo stop. Una posizione su un altro mercato o con prezzo d'ingresso non valido lancia un errore; una chiusura non valida dà `null` e si aspetta la candela successiva.
+- 33 test in `test/valutatore.test.ts`, compresi i casi alle soglie esatte. `rapportoVolume` in `src/indicatori.ts` accetta `readonly Candle[]`. Non ancora collegato al ciclo.
+- ADR-0016 (valutatore sulla chiusura, costi nel portafoglio).
+
 ### 2026-11-13 — Task 2.2: configurazione della strategia
 
 - Nuovo `config/strategia.json` con i parametri: ingresso (RSI periodo 14 sotto 32, medie EMA 9/21, volume periodo 6 con rapporto 1,25), uscita (profitto +8%, stop 6% come distanza positiva, massimo 48 candele), rischio (quota 33%, massimo 3 posizioni, perdita giornaliera massima 3%), costi (commissione 0,25% per lato, slippage 0,10%). Percentuali in punti percentuali.

@@ -25,7 +25,7 @@ errore che nomina il campo.
 ## Conseguenze
 
 Si cambia un parametro senza riavviare, e il file è l'unico posto in cui compaiono i numeri della strategia. Chi applica
-cosa: `valuta()` (2.3) ingresso, uscita e costi; il ciclo (Fase 4) perdita massima giornaliera e posizioni massime.
+cosa: `valuta()` (2.3) ingresso e uscita, il portafoglio (3.1) i costi (ADR-0016); il ciclo (Fase 4) perdita massima giornaliera e posizioni massime.
 La leva non è nel file: lo spot è 1x per costruzione, entrerà nella Fase 8 insieme al tetto a 2x nel codice (ADR-0010).
 
 Scelte diverse dalla guida o non coperte da essa:

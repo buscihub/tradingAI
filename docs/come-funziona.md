@@ -69,5 +69,6 @@ la gabbia e lo stop).
 La parte nuova, ancora in costruzione, segue la guida TradingLab: un banco di prova che risponde a una domanda sola,
 **"quello che sto facendo batte il non fare niente?"**. Per ora il sistema scarica e conserva i dati di prezzo
 di Bitcoin, Ethereum e Solana (una "candela" per ogni ora) da un exchange, senza account. Sa anche calcolare i segnali di base che
-usano i trader (medie mobili, RSI, volume), ma non li usa ancora per decidere. Regole di strategia e
-confronto con chi compra e basta sono le tappe successive.
+usano i trader (medie mobili, RSI, volume), ma non li usa ancora per decidere. Le regole della strategia (quando comprare, quando vendere, quanto rischiare,
+quanto costano le operazioni) stanno in un file di numeri, `config/strategia.json`, che si può modificare senza toccare il
+codice; se un valore è sbagliato il programma lo dice e non parte. Il confronto con chi compra e basta sono le tappe successive.

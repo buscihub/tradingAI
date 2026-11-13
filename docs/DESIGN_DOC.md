@@ -104,10 +104,12 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 **Fase 2 · Strategia**
 - [x] 2.1 Indicatori calcolati sulle candele chiuse (A8). Convenzioni non nella guida: RSI 50 su serie piatta e 100
   senza perdite; incrocio anche da valori uguali sulla penultima candela (`src/indicatori.ts`)
-- [ ] 2.2 Configurazione della strategia: ingresso, uscita, gestione del rischio (A9). Valori di partenza da mettere alla
+- [x] 2.2 Configurazione della strategia: ingresso, uscita, gestione del rischio (A9). Valori di partenza da mettere alla
   prova: stop −6/−8% (−4% su cripto scatta di continuo), presa di profitto +8/+12%, uscita per tempo, perdita massima
   giornaliera, leva 1x, commissione spot Bybit del conto dell'autore (0,25% per lato, vista sul sito il 2026-11-01) +
-  slippage stimato sul libro sottile di Bybit EU (ADR-0013)
+  slippage stimato sul libro sottile di Bybit EU (ADR-0013). Fatto in `config/strategia.json` + `src/strategia.ts`
+  (ADR-0015). Convenzioni non nella guida: RSI a periodo 14, medie di tipo EMA (configurabile `sma`/`ema`), percentuali
+  in punti percentuali, stop come distanza positiva, leva fuori dal file (spot 1x, Fase 8)
 - [ ] 2.3 Valutatore: candele + configurazione → segnale, deterministico, una valutazione per coin (A10)
 - **Uscita:** due valutazioni con gli stessi argomenti danno lo stesso risultato (guida, Parte 5.3).
 
@@ -172,6 +174,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0012 | Dashboard in Bun puro | Schede in HTML e SVG dal server Bun, niente Next.js né dipendenze npm |
 | ADR-0013 | Dati da Bybit EU | Candele da `api.bybit.eu`: il conto è su Bybit EU, libro ordini diverso dal globale |
 | ADR-0014 | Il modello propone dentro le regole | Può proporre operazioni; ogni uscita dalle regole richiede l'approvazione dell'autore (rivede ADR-0009) |
+| ADR-0015 | Strategia in un file | `config/strategia.json` riletto a ogni giro e validato; un campo sbagliato ferma il ciclo |
 
 ## 7. Domande aperte
 

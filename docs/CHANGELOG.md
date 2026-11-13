@@ -9,6 +9,13 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 2 · Strategia
 
+### 2026-11-13 — Task 2.2: configurazione della strategia
+
+- Nuovo `config/strategia.json` con i parametri: ingresso (RSI periodo 14 sotto 32, medie EMA 9/21, volume periodo 6 con rapporto 1,25), uscita (profitto +8%, stop 6% come distanza positiva, massimo 48 candele), rischio (quota 33%, massimo 3 posizioni, perdita giornaliera massima 3%), costi (commissione 0,25% per lato, slippage 0,10%). Percentuali in punti percentuali.
+- Nuovo modulo `src/strategia.ts`: tipo `Strategia`, `parseStrategia` (pura, validazione a mano, gli errori nominano il campo), `caricaStrategia` (rilegge il file a ogni chiamata), `ErroreStrategia`. In `src/config.ts` aggiunto `strategiaFile`.
+- 24 test in `test/strategia.test.ts`. Percorso del file assoluto (la sveglia può partire da un'altra cartella); quota × posizioni non oltre il 100% del capitale. Non ancora usata dal valutatore (2.3) né dal ciclo.
+- ADR-0015 (strategia in un file).
+
 ### 2026-11-01 — Task 2.1: indicatori
 
 - Nuovo modulo `src/indicatori.ts`, funzioni pure sulle candele chiuse: `sma`/`smaSerie`, `ema`/`emaSerie` (seme = media semplice dei primi n), `rsi` con smorzamento di Wilder, `rapportoVolume` (ultima candela esclusa dalla media), `incrocio` ("su", "giu" o null).

@@ -16,7 +16,7 @@ in `docs/guida/`, indice in `docs/guida/INDICE.md`). Prima risponde a una domand
 - **Mercati:** **BTC, ETH, SOL** contro **USDC**, sempre seguiti. Una volta a settimana uno scout propone **una coin in più**
   da tenere d'occhio (Fase 6).
 - **Stile:** trading attivo, candele da un'ora, solo spot. I guadagni restano in **stablecoin (USDC)**.
-- **Chi decide:** le regole nel codice decidono le operazioni; il modello commenta e basta (ADR-0009).
+- **Chi decide:** le regole nel codice decidono le operazioni; il modello può proporre, ma solo dentro le regole: ogni uscita dalle regole richiede l'approvazione dell'autore (ADR-0009, ADR-0014).
 
 La **Fase 0** (trader ETF su Alpaca paper, da "Il mio trader in quattro passi", specifica in [CONTRATTO.md](../CONTRATTO.md))
 è **archiviata**: il codice resta come base (lucchetto, testimone, id deterministici, riconciliazione, finti, rompilo) e
@@ -31,8 +31,9 @@ Fase 7; leva oltre 2x (ADR-0010).
    Fase 7. Il codice della Fase 0 resta bloccato sull'endpoint paper di Alpaca e non si usa per operare.
 2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici di Bybit EU (`api.bybit.eu`, ADR-0013),
    ordini (Fase 9) dall'API v5 spot.
-3. **Le regole decidono, il modello no** (ADR-0009): il segnale nasce da una funzione pura e deterministica; il modello
-   può solo commentare, mai proporre ordini o parametri.
+3. **Le regole decidono, il modello propone** (ADR-0009, ADR-0014): il segnale nasce da una funzione pura e
+   deterministica; il modello può proporre operazioni o miglioramenti solo dentro le regole, e ogni uscita dalle regole
+   richiede l'approvazione esplicita dell'autore. Non cambia parametri da solo.
 4. **Il confronto con il non fare niente è sempre visibile**: tre benchmark buy and hold dal primo giorno (ADR-0011).
 5. **Ogni ripresa parte senza memoria**: la verità sui soldi è l'exchange (nel simulato, il file del portafoglio), quella
    sulle intenzioni è il testimone (ADR-0002).
@@ -170,6 +171,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0011 | Tre benchmark | Solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL |
 | ADR-0012 | Dashboard in Bun puro | Schede in HTML e SVG dal server Bun, niente Next.js né dipendenze npm |
 | ADR-0013 | Dati da Bybit EU | Candele da `api.bybit.eu`: il conto è su Bybit EU, libro ordini diverso dal globale |
+| ADR-0014 | Il modello propone dentro le regole | Può proporre operazioni; ogni uscita dalle regole richiede l'approvazione dell'autore (rivede ADR-0009) |
 
 ## 7. Domande aperte
 
@@ -180,8 +182,8 @@ Quando una domanda riceve risposta: aggiornare lo stato e scrivere la risposta q
 | Q1 | Percorso **Simulato** o **Live** della guida? | Cambia account, chiavi, dove vive il sistema | Fase 4 | **Risposta (2026-11-01)**: prima il Simulato (Fasi 1-8); il Live solo su Bybit spot, Fase 9, dopo un verdetto positivo, con circa 20 €. |
 | Q2 | Quota **USDC o USDT** su Bybit? | MiCA limita USDT in UE; deve essere una coppia tradabile dall'autore | 1.1 (uscita) | **Risposta (2026-11-01)**: **USDC**. Il conto UE dell'autore vede solo USDC e ne ha già. |
 | Q3 | Perché **Bybit** e non Kraken come nella guida? | Motivazione per ADR-0007 | — | **Risposta (2026-11-01)**: è l'exchange dove l'autore ha già il conto e il capitale (circa 120 € in ETH) e dove opererà; la guida stessa dice di provare sui dati dell'exchange dove si opera davvero. ADR-0008. |
-| Q4 | Nel laboratorio il modello può **decidere operazioni** o solo commentare? La guida dice mai | Ruolo del modello, task 5.4 | 5.4 | **Risposta (2026-11-01)**: solo commentare (risultati, candidata dello scout). ADR-0009. |
+| Q4 | Nel laboratorio il modello può **decidere operazioni** o solo commentare? La guida dice mai | Ruolo del modello, task 5.4 | 5.4 | **Risposta (2026-11-13)**: può anche decidere operazioni, sempre guidato dalle regole; ogni uscita dalle regole va approvata dall'autore; deve cercare di migliorare la strategia. ADR-0014 (rivede ADR-0009). |
 | Q5 | Le schede: **pagina di stato Bun** esistente o progetto Next come nella guida? E perché il laboratorio sta nel progetto Bun? | Stack della Fase 5, eventuale ADR | 5.1 | **Risposta (2026-11-01)**: **Bun puro**, schede in HTML e SVG servite dal server Bun, nessuna dipendenza npm. Il laboratorio sta nello stesso progetto perché un solo repo, un solo linguaggio, moduli condivisi (candele, indicatori, metriche) e un solo runner di test. ADR-0012. |
 | Q6 | Quando fare la **prova vera** con Alpaca paper e Telegram (chiavi, bot)? | Chiude la Fase 0 | 0.8 | **Superata (2026-11-01)**: Alpaca non si usa più (ADR-0008); il task 0.8 è annullato. Il bot Telegram serve comunque dalla Fase 4. |
-| Q7 | Il conto **Bybit UE** dell'autore permette margine o derivati, e con che leva? | Senza, la leva resta solo simulata | Fase 8 | Aperta |
+| Q7 | Il conto **Bybit UE** dell'autore permette margine o derivati, e con che leva? | Senza, la leva resta solo simulata | Fase 8 | **Risposta parziale (2026-11-13)**: per ora spot o leva bassa; gli strumenti si rivedono man mano che la strategia evolve. Resta aperta fino alla Fase 8. |
 | Q8 | **Tasse** sulle plusvalenze cripto in Italia (dal 2026 dovrebbe essere il 33%) e obblighi dichiarativi: verificati con un commercialista? | Con tanti trade piccoli è un costo reale | Fase 9 | Aperta |

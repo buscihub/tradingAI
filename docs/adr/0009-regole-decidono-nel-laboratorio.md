@@ -1,7 +1,7 @@
 # ADR-0009: Nel laboratorio le regole decidono, il modello commenta
 
 - **Data:** 2026-11-01
-- **Stato:** Accettata
+- **Stato:** Accettata (rivista in parte da ADR-0014)
 - **Task collegato:** §5.1 · 2.3, 5.4, 6.2
 
 ## Contesto

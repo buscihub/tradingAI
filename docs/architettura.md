@@ -1,9 +1,23 @@
 # Architettura
 
 Bun + TypeScript, **nessuna dipendenza** oltre a `bun-types`: solo `fetch` e le API di Bun/Node.
-La specifica completa è [CONTRATTO.md](../CONTRATTO.md); la tabella di marcia in [DESIGN_DOC.md](DESIGN_DOC.md), le scelte e il loro perché in [adr/](adr/).
+La specifica è [DESIGN_DOC.md](DESIGN_DOC.md); per il sistema Alpaca (Fase 0, archiviato) vale anche [CONTRATTO.md](../CONTRATTO.md). Le scelte e il loro perché sono in [adr/](adr/).
 
-## Il giro di una sveglia
+## Il percorso dei dati cripto (Fasi 1-2)
+
+```mermaid
+flowchart LR
+    M[mercato.ts: candele Bybit] --> I[indicatori.ts]
+    I --> V[valutatore.ts: valuta]
+    S[strategia.ts: legge config/strategia.json] --> V
+    V --> G[Segnale]
+    G -.-> P[portafoglio e ciclo: Fasi 3-4, futuro]
+```
+
+Fino al `Segnale` è fatto e testato, ma nessun comando lo lancia ancora. Dal segnale in poi (portafoglio simulato,
+costi, ciclo) è futuro.
+
+## Il giro di una sveglia (Fase 0, archiviata)
 
 ```mermaid
 flowchart TD
@@ -23,6 +37,9 @@ flowchart TD
 
 ## Moduli
 
+I moduli `mercato`, `indicatori`, `strategia` e `valutatore` (Fasi 1-2) non sono ancora collegati alla sveglia.
+Gli altri sono della Fase 0, archiviata.
+
 | File | Responsabilità |
 |---|---|
 | `cli.ts` | comandi `once`, `schedule`, `status`, `reconcile`; con `--fake` usa i finti e cartelle separate (`state-fake/`, `logs-fake/`) |
@@ -37,15 +54,15 @@ flowchart TD
 | `notify.ts` | Telegram, console e memoria (per i test). Non blocca mai la sveglia |
 | `log.ts` | log su file per sveglia; `redact` toglie le chiavi registrate da ogni testo |
 | `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
-| `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. Non ancora collegato alla sveglia |
-| `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. Non ancora collegato alla sveglia |
-| `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso e uscita li applica `valuta()`, i costi il portafoglio (3.1, ADR-0016); perdita giornaliera e posizioni massime il ciclo (Fase 4). Non ancora collegato alla sveglia |
-| `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. Non ancora collegato alla sveglia |
+| `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. |
+| `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. |
+| `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso e uscita li applica `valuta()`, i costi il portafoglio (3.1, ADR-0016); perdita giornaliera e posizioni massime il ciclo (Fase 4). |
+| `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. |
 | `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
 | `types.ts` | tipi condivisi e interfacce |
 | `demo.ts` | le cinque demo senza chiavi |
 
-## Le tre interfacce
+## Le tre interfacce (Fase 0, archiviata)
 
 Ogni servizio esterno sta dietro un'interfaccia piccola, con una versione vera e una finta.
 È quello che permette di testare tutto senza rete.
@@ -66,6 +83,8 @@ interface Notifier { send(text) }                          // Telegram · Consol
 
 | Percorso | Cosa |
 |---|---|
+| `config/strategia.json` | parametri della strategia, riletti a ogni chiamata, non scritti dal programma |
+| `<cartella dati>/candles/<SIMBOLO>.json` | candele chiuse di una coin (per esempio `BTCUSDC.json`), scritte da `mercato.ts` in modo atomico; la cartella la sceglie chi chiama, finora i test |
 | `state/baton.json` | ultimo testimone: riassunto, ragionamento, prossima mossa, ordini, conto, versato |
 | `state/history/<runId>.json` | una copia per ogni sveglia (alimenta la pagina di stato) |
 | `state/run.lock` | presente solo durante una sveglia; se resta, la sveglia è morta |
@@ -83,7 +102,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 85 test, tutti con broker, cervello e rete finti.
+`bun test`: 118 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.

@@ -79,7 +79,7 @@ Le fasi 6-9 vanno oltre la guida e sono state decise con l'autore il 2026-11-01.
 | **8 · Leva moderata (simulata)** | Leva fino a 2x nel simulato, con funding e liquidazione | La strategia a 2x simulata regge il drawdown massimo deciso dall'autore |
 | **9 · Live su Bybit** | Ordini veri spot, chiave senza prelievo, stop sull'exchange, riconciliazione (Parte 10) | Un mese con circa 20 € veri senza ordini doppi né saldi che non tornano |
 
-**Fase corrente: 2 · Strategia** *(aggiornare questa riga a ogni cambio di fase)*
+**Fase corrente: 3 · Portafoglio e verdetto** *(aggiornare questa riga a ogni cambio di fase)*
 
 ### 5.1 Task per fase
 

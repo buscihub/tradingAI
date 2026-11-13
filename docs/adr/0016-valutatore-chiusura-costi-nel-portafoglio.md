@@ -31,7 +31,7 @@ massimo e minimo) è un task a sé, il 3.2.
 - **Soglie sul netto** (+8% dopo i costi) — cambia il significato dei numeri nel file e anticipa il lavoro del 3.1;
   scartata.
 - **Prezzo del segnale già peggiorato dallo slippage** — si somma allo slippage di A11, doppio conteggio; scartata.
-- **Contatore di candele nella posizione** — è stato da aggiornare a ogni giro e da salvare, e dopo un kill può
+- **Contatore di candele nella posizione** — è uno stato da aggiornare a ogni giro e da salvare, e dopo un kill può
   sbagliare (ADR-0002); scartata.
 - **Massimo e minimo subito** — mescola due task e due serie di test; rimandata al 3.2.
 - **Confronto sui prezzi** (`chiusura <= ingresso·(1 − stop/100)`) al posto dell'arrotondamento — corregge lo stesso
@@ -44,3 +44,6 @@ massimo e minimo) è un task a sé, il 3.2.
 primo argomento, perché le candele non dicono di che coin sono. Il segnale ha come prezzo la chiusura dell'ultima
 candela: è il riferimento, non il prezzo di esecuzione, che decide il portafoglio con lo slippage. Il valutatore sta in
 `src/valutatore.ts`, separato da `src/strategia.ts` che legge il file: così la purezza si controlla anche dagli import.
+
+Il valutatore non controlla l'unità di `tempoIngresso`: se arrivasse in millisecondi invece che in secondi, l'uscita per
+tempo non scatterebbe mai. Validarla è responsabilità del portafoglio (task 3.1), che crea la posizione.

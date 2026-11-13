@@ -9,6 +9,13 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 2 · Strategia
 
+### 2026-11-13 — Chiusura della Fase 2
+
+- Task 2.1-2.3 spuntati. Criterio d'uscita verificato: stesse candele e stessa configurazione → stesso segnale, dai test di purezza in `test/valutatore.test.ts` (due chiamate identiche, mille chiamate, nessun import di file, rete o orologio). Suite intera: 118 test verdi.
+- Rischio noto che passa alla Fase 3: domanda aperta Q9 (§7). Con i parametri di partenza nessun "compra" su circa 81.000 valutazioni su serie casuali; da verificare sui dati veri di Bybit prima del verdetto, senza toccare i parametri prima.
+- Documentazione da portfolio riallineata dopo la revisione di fine fase: `README.md`, `docs/come-funziona.md` e `docs/architettura.md` raccontano il laboratorio cripto, con il sistema Alpaca della Fase 0 in sezioni d'archivio; conteggi dei test corretti; limiti cripto e Q9 tra i limiti noti. ADR-0016: refuso e una riga sull'unità di `tempoIngresso`, da validare nel portafoglio (3.1).
+- Fase corrente: 3 · Portafoglio e verdetto.
+
 ### 2026-11-13 — Task 2.3: valutatore
 
 - Nuovo modulo `src/valutatore.ts`: `valuta(mercato, candele, posizione, strategia)` pura, restituisce un `Segnale` (compra/vendi, prezzo, motivo in italiano, condizioni misurate) o `null`. Tipi esportati `PosizioneAperta`, `Condizione`, `Segnale`, e `fmt` per i numeri all'italiana.

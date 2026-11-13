@@ -110,7 +110,10 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
   slippage stimato sul libro sottile di Bybit EU (ADR-0013). Fatto in `config/strategia.json` + `src/strategia.ts`
   (ADR-0015). Convenzioni non nella guida: RSI a periodo 14, medie di tipo EMA (configurabile `sma`/`ema`), percentuali
   in punti percentuali, stop come distanza positiva, leva fuori dal file (spot 1x, Fase 8)
-- [ ] 2.3 Valutatore: candele + configurazione → segnale, deterministico, una valutazione per coin (A10)
+- [x] 2.3 Valutatore: candele + configurazione → segnale, deterministico, una valutazione per coin (A10)
+  (`src/valutatore.ts`, ADR-0016): uscite sulla chiusura con priorità stop → presa di profitto → tempo, costi applicati
+  solo dal portafoglio (3.1) e mostrati come netto stimato nelle uscite, posizione `{ mercato, prezzoIngresso,
+  tempoIngresso }`
 - **Uscita:** due valutazioni con gli stessi argomenti danno lo stesso risultato (guida, Parte 5.3).
 
 **Fase 3 · Portafoglio e verdetto**
@@ -175,6 +178,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0013 | Dati da Bybit EU | Candele da `api.bybit.eu`: il conto è su Bybit EU, libro ordini diverso dal globale |
 | ADR-0014 | Il modello propone dentro le regole | Può proporre operazioni; ogni uscita dalle regole richiede l'approvazione dell'autore (rivede ADR-0009) |
 | ADR-0015 | Strategia in un file | `config/strategia.json` riletto a ogni giro e validato; un campo sbagliato ferma il ciclo |
+| ADR-0016 | Valutatore sulla chiusura | `valuta` decide sul lordo della chiusura; i costi li applica solo il portafoglio |
 
 ## 7. Domande aperte
 

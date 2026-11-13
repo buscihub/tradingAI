@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 // qui ci sono la forma e i limiti, mai i valori. Un campo mancante o fuori intervallo è un errore, mai un default:
 // meglio un ciclo fermo che un numero inventato.
 //
-// Chi applica cosa: valuta() (task 2.3) ingresso, uscita e costi; il ciclo (Fase 4) perdita massima giornaliera e
-// posizioni massime, perché il valutatore resta puro e non vede la giornata.
+// Chi applica cosa: valuta() (src/valutatore.ts) ingresso e uscita, e dei costi mostra solo il netto stimato; il
+// portafoglio (task 3.1) applica i costi (ADR-0016); il ciclo (Fase 4) perdita massima giornaliera e posizioni massime,
+// perché il valutatore resta puro e non vede la giornata.
 // Le percentuali sono in punti percentuali (8 = 8%), come si leggono sul sito dell'exchange.
 
 export type Strategia = {

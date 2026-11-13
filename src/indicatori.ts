@@ -63,7 +63,7 @@ export function rsi(valori: number[], n: number): number | null {
 }
 
 // Volume dell'ultima candela diviso la media delle n precedenti (l'ultima è esclusa dalla media).
-export function rapportoVolume(candele: Candle[], n: number): number | null {
+export function rapportoVolume(candele: readonly Candle[], n: number): number | null {
   if (!periodoValido(n) || candele.length < n + 1) return null;
   const volumi = candele.slice(-(n + 1)).map((c) => c.volume);
   if (!tuttiFiniti(volumi)) return null;

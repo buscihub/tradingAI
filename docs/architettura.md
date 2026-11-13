@@ -39,7 +39,8 @@ flowchart TD
 | `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
 | `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. Non ancora collegato alla sveglia |
 | `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. Non ancora collegato alla sveglia |
-| `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso, uscita e costi li applicherà `valuta()` (2.3); perdita giornaliera e posizioni massime il ciclo (Fase 4). Non ancora collegato alla sveglia |
+| `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso e uscita li applica `valuta()`, i costi il portafoglio (3.1, ADR-0016); perdita giornaliera e posizioni massime il ciclo (Fase 4). Non ancora collegato alla sveglia |
+| `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. Non ancora collegato alla sveglia |
 | `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
 | `types.ts` | tipi condivisi e interfacce |
 | `demo.ts` | le cinque demo senza chiavi |
@@ -90,6 +91,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
   file corrotto, buchi, limite di frequenza, nessuna chiave nelle richieste.
 - `test/indicatori.test.ts` (22): medie, RSI, rapporto di volume e incrocio su serie scritte a mano, dati insufficienti.
 - `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
+- `test/valutatore.test.ts` (33): ingresso con le tre condizioni, uscite e loro priorità, soglie esatte, dati insufficienti, determinismo, argomenti non modificati.
 
 ## Aggiungere un pezzo
 

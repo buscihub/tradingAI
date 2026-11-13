@@ -73,7 +73,7 @@ Le fasi 6-9 vanno oltre la guida e sono state decise con l'autore il 2026-11-01.
 | **2 · Strategia** | Indicatori, configurazione, valutatore (Parte 5) | Stesse candele e stessa configurazione → stesso segnale, sempre |
 | **3 · Portafoglio e verdetto** | Portafoglio simulato con costi, uscite, tre benchmark, metriche (Parte 7) | Curva della strategia accanto ai tre buy and hold sugli stessi dati |
 | **4 · Ciclo e segnali** | Ciclo continuo 24/7, notifica, segnali (Parte 6) | Il ciclo gira da solo per giorni e sopravvive a un kill |
-| **5 · Schede** | Mockup e schede sui dati veri (Parti 2 e 8) | Le schede mostrano dati veri e il confronto con i benchmark |
+| **5 · Design e schede** | Design con Claude Design (design system, schede anche da telefono, messaggi Telegram), poi schede sui dati veri (Parti 2 e 8) | Le schede mostrano dati veri e il confronto con i benchmark, fedeli al mockup approvato, anche da telefono |
 | **6 · Scout settimanale** | Una coin in più a settimana, scelta da un filtro deterministico | Ogni settimana una candidata su Telegram, con il motivo |
 | **7 · Verdetto e affinamento** | Due strategie in parallelo, review settimanale, backtest con periodo tenuto da parte (Parte 11) | Almeno 30 operazioni chiuse e 3 mesi con almeno un mese in discesa; curva sopra il benchmark 1/3 |
 | **8 · Leva moderata (simulata)** | Leva fino a 2x nel simulato, con funding e liquidazione | La strategia a 2x simulata regge il drawdown massimo deciso dall'autore |
@@ -117,6 +117,9 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - **Uscita:** due valutazioni con gli stessi argomenti danno lo stesso risultato (guida, Parte 5.3).
 
 **Fase 3 · Portafoglio e verdetto**
+- [ ] 3.0 Verifica di Q9 sulle candele vere: su tutto lo storico Bybit EU disponibile (BTC/ETH/SOL, 1h) quante volte
+  `valuta` dà "compra" con `config/strategia.json`. Solo misura: nessun parametro cambia in questo task; i numeri vanno
+  all'autore, che risponde a Q9
 - [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)
 - [ ] 3.2 Uscite sul massimo e sul minimo della candela (A12)
 - [ ] 3.3 Tre benchmark buy and hold: solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL (A13, ADR-0011)
@@ -129,12 +132,19 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - [ ] 4.3 Segnali eseguiti in automatico sul portafoglio simulato, ognuno registrato col suo motivo (A17, adattato: niente conferma manuale)
 - **Uscita:** il ciclo gira da solo per giorni e sopravvive a un kill.
 
-**Fase 5 · Schede**
-- [ ] 5.1 Mockup delle quattro schede (A1): un solo file HTML con CSS dentro, senza Next né librerie (ADR-0012)
-- [ ] 5.2 Schede sui dati veri: curva piena per la strategia, tratteggiate per i tre benchmark (A4, A18)
+**Fase 5 · Design e schede** (ADR-0017)
+- [ ] 5.0 Design system in Claude Design (Parte 2): colori come variabili, tema scuro, verde per il positivo, rosso per il
+  negativo, un accento per la curva; tipografia, spaziature e componenti (riquadro, tabella, grafico a linee con
+  benchmark tratteggiato, barre), pensati anche per il telefono
+- [ ] 5.1 Mockup in Claude Design (A1, adattato): le quattro schede (dashboard, strategia, segnali, storico), anche da
+  telefono, e i messaggi Telegram (segnale, proposta da approvare, review settimanale, scout). In Segnali le proposte del
+  modello in attesa di approvazione (ADR-0014) e i segnali delle regole già eseguiti (4.3). Esportato nel repository come
+  un solo file HTML con CSS dentro, senza Next né librerie (ADR-0012), in `docs/design/`
+- [ ] 5.2 Schede sui dati veri, fedeli al mockup: curva piena per la strategia, tratteggiate per i tre benchmark (A4, A18);
+  messaggi Telegram allineati al mockup
 - [ ] 5.3 Etichetta di affidabilità del campione (A19)
 - [ ] 5.4 Commento del modello, solo su richiesta (A20)
-- **Uscita:** le schede mostrano dati veri e il confronto con i benchmark.
+- **Uscita:** le schede mostrano dati veri e il confronto con i benchmark, fedeli al mockup approvato, anche da telefono.
 
 **Fase 6 · Scout settimanale**
 - [ ] 6.1 Filtro deterministico sulle coppie spot USDC di Bybit: turnover 24h, niente stablecoin né coppie poco liquide, ordinamento per momentum e volume
@@ -179,6 +189,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0014 | Il modello propone dentro le regole | Può proporre operazioni; ogni uscita dalle regole richiede l'approvazione dell'autore (rivede ADR-0009) |
 | ADR-0015 | Strategia in un file | `config/strategia.json` riletto a ogni giro e validato; un campo sbagliato ferma il ciclo |
 | ADR-0016 | Valutatore sulla chiusura | `valuta` decide sul lordo della chiusura; i costi li applica solo il portafoglio |
+| ADR-0017 | Design con Claude Design nella Fase 5 | Design system, schede anche da telefono e messaggi Telegram in Claude Design; nel repository un solo file HTML |
 
 ## 7. Domande aperte
 
@@ -194,4 +205,4 @@ Quando una domanda riceve risposta: aggiornare lo stato e scrivere la risposta q
 | Q6 | Quando fare la **prova vera** con Alpaca paper e Telegram (chiavi, bot)? | Chiude la Fase 0 | 0.8 | **Superata (2026-11-01)**: Alpaca non si usa più (ADR-0008); il task 0.8 è annullato. Il bot Telegram serve comunque dalla Fase 4. |
 | Q7 | Il conto **Bybit UE** dell'autore permette margine o derivati, e con che leva? | Senza, la leva resta solo simulata | Fase 8 | **Risposta parziale (2026-11-13)**: per ora spot o leva bassa; gli strumenti si rivedono man mano che la strategia evolve. Resta aperta fino alla Fase 8. |
 | Q8 | **Tasse** sulle plusvalenze cripto in Italia (dal 2026 dovrebbe essere il 33%) e obblighi dichiarativi: verificati con un commercialista? | Con tanti trade piccoli è un costo reale | Fase 9 | Aperta |
-| Q9 | La strategia di partenza **entra mai**? Con `config/strategia.json` (RSI 14 sotto 32, EMA 9/21, volume 1,25×) su 300 serie casuali (circa 81.000 valutazioni) nessun "compra": quando la EMA 9 incrocia la 21 verso l'alto l'RSI non scende mai sotto 48,8 (con le medie semplici sotto 34,8). L'incrocio richiede rialzi recenti, che alzano l'RSI | Senza ingressi il verdetto contro il buy and hold non misura niente; va verificato sui dati veri di Bybit prima di cambiare parametri | Fase 3 (verdetto) | Aperta (2026-11-13) |
+| Q9 | La strategia di partenza **entra mai**? Con `config/strategia.json` (RSI 14 sotto 32, EMA 9/21, volume 1,25×) su 300 serie casuali (circa 81.000 valutazioni) nessun "compra": quando la EMA 9 incrocia la 21 verso l'alto l'RSI non scende mai sotto 48,8 (con le medie semplici sotto 34,8). L'incrocio richiede rialzi recenti, che alzano l'RSI | Senza ingressi il verdetto contro il buy and hold non misura niente; va verificato sui dati veri di Bybit prima di cambiare parametri | 3.0 | Aperta (2026-11-13); si misura nel task 3.0 |

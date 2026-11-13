@@ -7,6 +7,14 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ---
 
+## Fase 3 · Portafoglio e verdetto
+
+### 2026-11-13 — Manutenzione: scaletta rivista, design con Claude Design
+
+- Fase 5 rinominata "Design e schede" (ADR-0017): nuovo task 5.0 (design system in Claude Design); 5.1 diventa il mockup in Claude Design delle quattro schede, anche da telefono, e dei messaggi Telegram, esportato in un solo file HTML in `docs/design/`; 5.2 fedele al mockup, con i messaggi Telegram allineati. Uscita della fase aggiornata.
+- Nuovo task 3.0: verifica di Q9 sulle candele vere di Bybit EU prima del portafoglio, solo misura. Q9 ora blocca il 3.0.
+- Nessuna fase rinumerata.
+
 ## Fase 2 · Strategia
 
 ### 2026-11-13 — Chiusura della Fase 2

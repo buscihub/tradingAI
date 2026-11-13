@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 // Tutti i numeri del trader. Cambiali qui; la gabbia (cage.ts) li legge da qui.
 
 export const PAPER_ENDPOINT = "https://paper-api.alpaca.markets";
@@ -48,6 +50,10 @@ export const config = {
     minRequestGapMs: 1000,
     timeoutMs: 10_000,
   },
+
+  // I numeri della strategia non stanno qui: sono in questo file, riletto a ogni giro (ADR-0015).
+  // Assoluto rispetto alla radice del progetto: la sveglia (launchd, cron) può partire da un'altra cartella.
+  strategiaFile: resolve(import.meta.dir, "..", "config", "strategia.json"),
 
   brokerRetries: 3,
   brokerTimeoutMs: 30_000,

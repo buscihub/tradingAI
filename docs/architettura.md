@@ -39,6 +39,7 @@ flowchart TD
 | `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
 | `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. Non ancora collegato alla sveglia |
 | `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. Non ancora collegato alla sveglia |
+| `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso, uscita e costi li applicherà `valuta()` (2.3); perdita giornaliera e posizioni massime il ciclo (Fase 4). Non ancora collegato alla sveglia |
 | `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
 | `types.ts` | tipi condivisi e interfacce |
 | `demo.ts` | le cinque demo senza chiavi |
@@ -81,13 +82,14 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 61 test, tutti con broker, cervello e rete finti.
+`bun test`: 85 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
 - `test/mercato.test.ts` (12): parsing delle candele, solo candele chiuse, aggiornamento incrementale,
   file corrotto, buchi, limite di frequenza, nessuna chiave nelle richieste.
 - `test/indicatori.test.ts` (22): medie, RSI, rapporto di volume e incrocio su serie scritte a mano, dati insufficienti.
+- `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
 
 ## Aggiungere un pezzo
 

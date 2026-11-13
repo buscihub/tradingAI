@@ -1,0 +1,21 @@
+{
+  "ingresso": {
+    "rsi": { "periodo": 14, "sotto": 32 },
+    "medie": { "tipo": "ema", "breve": 9, "lunga": 21 },
+    "volume": { "periodo": 6, "minimoRapporto": 1.25 }
+  },
+  "uscita": {
+    "presaProfittoPct": 8,
+    "stopPct": 6,
+    "maxCandele": 48
+  },
+  "rischio": {
+    "quotaCapitalePct": 33,
+    "maxPosizioni": 3,
+    "perditaMaxGiornalieraPct": 3
+  },
+  "costi": {
+    "commissionePct": 0.25,
+    "slippagePct": 0.1
+  }
+}

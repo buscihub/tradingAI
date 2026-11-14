@@ -5,9 +5,13 @@ import { FakeBroker } from "./fakeBroker.ts";
 import { fileLogger } from "./log.ts";
 import { readBaton } from "./baton.ts";
 import { ClaudeBrain, FakeBrain } from "./llm.ts";
+import { symbolOf } from "./mercato.ts";
+import { formattaMisura, misuraIngressi } from "./misuraIngressi.ts";
 import { ConsoleNotifier, TelegramNotifier } from "./notify.ts";
 import { loadSecrets } from "./secrets.ts";
 import { serveStatus, statusText } from "./status.ts";
+import { caricaStorico, scaricaStorico, storicoDir } from "./storico.ts";
+import { caricaStrategia } from "./strategia.ts";
 import { dueSlot, fmtRome, latestSlotToday, romeParts, slotById } from "./time.ts";
 import { reconcileNow, runWake, type Deps } from "./wake.ts";
 
@@ -43,11 +47,50 @@ async function buildDeps(): Promise<Deps> {
   return { broker: alpaca, brain: new ClaudeBrain(s.CLAUDE_CODE_OAUTH_TOKEN || undefined), notify, now: () => new Date(), stateDir, logDir };
 }
 
+// Task 3.0 (Q9): quante volte la strategia di partenza dà "compra" su tutto lo storico. Solo misura.
+// Senza --fake scarica dagli endpoint pubblici di Bybit EU (nessuna chiave); --riusa rilegge lo storico già scaricato.
+async function misuraQ9() {
+  const strategia = caricaStrategia(join(ROOT, "config", "strategia.json"));
+  const dir = storicoDir(stateDir);
+  const H = 3600;
+  let errori = 0;
+  for (const coin of config.market.coins) {
+    const symbol = symbolOf(coin);
+    try {
+      let candele = flag("riusa") ? caricaStorico(dir, symbol) : [];
+      if (candele.length === 0) {
+        // Finto: mille candele orarie da un exchange inventato, sempre le stesse. Nessuna rete.
+        const finto = async (u: string) => {
+          const fine = Math.floor(Date.UTC(2026, 0, 1) / 1000);
+          const end = Number(new URL(u).searchParams.get("end") ?? fine * 1000) / 1000;
+          const righe = [];
+          for (let t = Math.min(end, fine); t > fine - 1000 * H && righe.length < 1000; t -= H) {
+            const i = (fine - t) / H;
+            const p = 100 + 10 * Math.sin(i / 7) + 3 * Math.sin(i / 2);
+            righe.push([String(t * 1000), String(p), String(p + 1), String(p - 1), String(p), String(50 + 40 * Math.sin(i)), "0"]);
+          }
+          return new Response(JSON.stringify({ retCode: 0, result: { list: righe } }));
+        };
+        const r = await scaricaStorico(dir, symbol, fake ? { fetch: finto, gapMs: 0 } : {});
+        candele = r.candele;
+        const mancanti = r.buchi.reduce((n, b) => n + b.mancanti, 0);
+        console.log(`${symbol}: scaricate ${candele.length} candele in ${r.pagine} richieste; ore mancanti ${mancanti} in ${r.buchi.length} buchi`);
+      }
+      console.log(formattaMisura(misuraIngressi(symbol, candele, strategia, config.market.maxCandles), strategia) + "\n");
+    } catch (e: any) {
+      errori++;
+      console.error(`${symbol}: ${e?.message ?? e}`);
+    }
+  }
+  process.exit(errori ? 1 : 0);
+}
+
 async function main() {
   if (cmd === "status") {
     console.log(statusText(stateDir));
     return;
   }
+  if (cmd === "misura-q9") return misuraQ9();
   const deps = await buildDeps();
 
   if (cmd === "once") {
@@ -91,6 +134,7 @@ async function main() {
   schedule   sempre acceso: lancia le sveglie agli orari (${config.slots.map((s) => s.time).join(", ")}), pagina di stato su :${config.statusPort}
   status     lucchetto, ultimo testimone, conto
   reconcile  a mano: cosa è successo alla sveglia interrotta
+  misura-q9  quante volte la strategia dà "compra" su tutto lo storico Bybit EU (--fake: dati inventati; --riusa: storico già scaricato)
 Ora a Roma: ${fmtRome(new Date())} (${romeParts(new Date()).weekday === 0 || romeParts(new Date()).weekday === 6 ? "weekend" : "giorno di mercato"})`);
 }
 

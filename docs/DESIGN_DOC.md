@@ -133,7 +133,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)
 - [ ] 3.2 Uscite sul massimo e sul minimo della candela (A12)
 - [ ] 3.3 Tre benchmark buy and hold: solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL (A13, ADR-0011)
-- [ ] 3.4 Metriche (A14)
+- [x] 3.4 Metriche (A14)
 - [ ] 3.5 Curva della strategia (filtro ADR-0019) sullo storico Bybit EU accanto ai tre benchmark, con le metriche: il
   criterio d'uscita della fase, su dati già scaricati (`storico.ts`)
 - **Uscita:** curva della strategia accanto ai tre buy and hold, sugli stessi dati.

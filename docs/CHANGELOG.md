@@ -13,7 +13,7 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 - `src/benchmark.ts`: curve soloETH, soloBTC e unTerzo (BTC/ETH/SOL); costi d'ingresso una sola volta tramite `costi.ts`; punto di partenza fisso passato da chi chiama.
 - Dati mancanti: benchmark `null` o punto assente, nessun valore inventato.
-- `test/benchmark.test.ts`: 10 test; suite intera a 152 test.
+- `test/benchmark.test.ts`: 15 test; suite intera a 157 test.
 
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 

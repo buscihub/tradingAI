@@ -23,7 +23,7 @@ in fondo a questa pagina.
 - Il valutatore è una funzione pura: stesse candele e stessa configurazione danno sempre lo stesso segnale.
 - I costi (commissione e slippage) li applica solo il portafoglio, in un posto solo ([ADR-0016](docs/adr/0016-valutatore-chiusura-costi-nel-portafoglio.md)).
 - Le uscite (stop, presa di profitto, tempo) guardano la chiusura della candela, non il massimo e il minimo.
-- 152 test offline, senza rete né chiavi.
+- 157 test offline, senza rete né chiavi.
 
 **Documentazione**: [come funziona](docs/come-funziona.md) (senza codice) · [architettura](docs/architettura.md) ·
 [specifica e tabella di marcia](docs/DESIGN_DOC.md) · [decisioni (ADR)](docs/adr/) · [changelog](docs/CHANGELOG.md)

@@ -66,20 +66,40 @@ async function get(path: string, o: MarketOpts): Promise<any> {
   return body.result;
 }
 
-// Candele chiuse, dalla più vecchia alla più recente. `sinceSec`: apertura (secondi) da cui scaricare.
-export async function fetchCandles(symbol: string, o: MarketOpts = {}, sinceSec?: number): Promise<Candle[]> {
+// Una pagina di candele chiuse (al massimo 1000), dalla più vecchia alla più recente. Lista vuota se nell'intervallo
+// chiesto non c'è niente: per chi scarica lo storico all'indietro è la fine della storia, non un errore.
+// Bybit (verificato su api.bybit.eu il 2026-11-14): con solo `start` dà le prime candele da lì in avanti, con solo `end`
+// le ultime fino a lì (estremo incluso).
+export async function fetchKlinePage(symbol: string, o: MarketOpts = {}, range: KlineRange = {}): Promise<Candle[]> {
+  return (await klinePage(symbol, o, range)).candles;
+}
+
+export type KlineRange = { startSec?: number; endSec?: number; limit?: number };
+
+// `righe` è quante candele ha mandato l'exchange, prima di scartare quella ancora aperta.
+async function klinePage(symbol: string, o: MarketOpts, range: KlineRange): Promise<{ candles: Candle[]; righe: number }> {
   const m = config.market;
   const interval = o.interval ?? m.interval;
   const intSec = intervalSec(interval);
-  const limit = Math.min(1000, o.maxCandles ?? m.maxCandles);
-  const q = `category=spot&symbol=${symbol}&interval=${interval}&limit=${limit}` + (sinceSec ? `&start=${sinceSec * 1000}` : "");
+  const limit = Math.min(1000, range.limit ?? o.maxCandles ?? m.maxCandles);
+  const q = `category=spot&symbol=${symbol}&interval=${interval}&limit=${limit}` +
+    (range.startSec ? `&start=${range.startSec * 1000}` : "") +
+    (range.endSec ? `&end=${range.endSec * 1000}` : "");
   const result = await get(`/v5/market/kline?${q}`, o);
   const rows = result?.list;
-  if (!Array.isArray(rows) || rows.length === 0) throw new MarketError(`nessuna candela per ${symbol}`);
+  if (!Array.isArray(rows)) throw new MarketError(`nessuna candela per ${symbol}`);
   const parsed = rows.map(parseKline);
   if (parsed.some((c) => c === null)) throw new MarketError(`candele malformate per ${symbol}`);
   const sorted = (parsed as Candle[]).sort((a, b) => a.time - b.time);
-  return closedOnly(sorted, (o.now?.() ?? new Date()).getTime(), intSec);
+  return { candles: closedOnly(sorted, (o.now?.() ?? new Date()).getTime(), intSec), righe: rows.length };
+}
+
+// Candele chiuse, dalla più vecchia alla più recente. `sinceSec`: apertura (secondi) da cui scaricare.
+export async function fetchCandles(symbol: string, o: MarketOpts = {}, sinceSec?: number): Promise<Candle[]> {
+  const page = await klinePage(symbol, o, { startSec: sinceSec });
+  // Qui una risposta vuota è un guasto: il ciclo si aspetta sempre almeno una candela, anche solo quella in corso.
+  if (page.righe === 0) throw new MarketError(`nessuna candela per ${symbol}`);
+  return page.candles;
 }
 
 export async function fetchPrice(symbol: string, o: MarketOpts = {}): Promise<number> {
@@ -107,7 +127,7 @@ export function loadCandles(dir: string, symbol: string): Candle[] {
   }
 }
 
-function saveCandles(dir: string, symbol: string, candles: Candle[]) {
+export function saveCandles(dir: string, symbol: string, candles: Candle[]) {
   mkdirSync(join(dir, "candles"), { recursive: true });
   const f = candlesFile(dir, symbol);
   const tmp = f + `.tmp-${process.pid}`;

@@ -29,8 +29,8 @@ Fase 7; leva oltre 2x (ADR-0010).
 
 1. **Solo simulato finché il verdetto non è positivo.** Il passaggio ai soldi veri è la Fase 9 e richiede l'uscita della
    Fase 7. Il codice della Fase 0 resta bloccato sull'endpoint paper di Alpaca e non si usa per operare.
-2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici di Bybit EU (`api.bybit.eu`, ADR-0013),
-   ordini (Fase 9) dall'API v5 spot.
+2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici di Bybit EU (`api.bybit.eu`, ADR-0013;
+   unica eccezione, lo storico globale per la sola ricerca, ADR-0018), ordini (Fase 9) dall'API v5 spot.
 3. **Le regole decidono, il modello propone** (ADR-0009, ADR-0014): il segnale nasce da una funzione pura e
    deterministica; il modello può proporre operazioni o miglioramenti solo dentro le regole, e ogni uscita dalle regole
    richiede l'approvazione esplicita dell'autore. Non cambia parametri da solo.
@@ -117,9 +117,12 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - **Uscita:** due valutazioni con gli stessi argomenti danno lo stesso risultato (guida, Parte 5.3).
 
 **Fase 3 · Portafoglio e verdetto**
-- [ ] 3.0 Verifica di Q9 sulle candele vere: su tutto lo storico Bybit EU disponibile (BTC/ETH/SOL, 1h) quante volte
+- [x] 3.0 Verifica di Q9 sulle candele vere: su tutto lo storico Bybit EU disponibile (BTC/ETH/SOL, 1h) quante volte
   `valuta` dà "compra" con `config/strategia.json`. Solo misura: nessun parametro cambia in questo task; i numeri vanno
   all'autore, che risponde a Q9
+- [x] 3.0b Ricerca della strategia su storico Bybit globale (ADR-0018): candele orarie BTC/ETH/SOL USDT, cinque famiglie
+  più varianti per il ribasso, doppio costo, regimi, taratura e verifica separate. Eseguita fuori dal repository
+  (`~/Progetti/traderAI-ricerca/`); esito: ipotesi del filtro di regime, ADR-0019
 - [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)
 - [ ] 3.2 Uscite sul massimo e sul minimo della candela (A12)
 - [ ] 3.3 Tre benchmark buy and hold: solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL (A13, ADR-0011)
@@ -190,6 +193,8 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0015 | Strategia in un file | `config/strategia.json` riletto a ogni giro e validato; un campo sbagliato ferma il ciclo |
 | ADR-0016 | Valutatore sulla chiusura | `valuta` decide sul lordo della chiusura; i costi li applica solo il portafoglio |
 | ADR-0017 | Design con Claude Design nella Fase 5 | Design system, schede anche da telefono e messaggi Telegram in Claude Design; nel repository un solo file HTML |
+| ADR-0018 | Storico globale solo per la ricerca | Candele Bybit globale (USDT, da luglio 2021) per scegliere e tarare la famiglia di strategia; il ciclo operativo resta su Bybit EU (deroga limitata a ADR-0013) |
+| ADR-0019 | Filtro di regime come ipotesi per la Fase 4 | Tendenza su EMA 720 con ingressi bloccati nel ribasso, stop di protezione −15%, senza presa di profitto; il verdetto spetta ai dati futuri |
 
 ## 7. Domande aperte
 
@@ -205,4 +210,4 @@ Quando una domanda riceve risposta: aggiornare lo stato e scrivere la risposta q
 | Q6 | Quando fare la **prova vera** con Alpaca paper e Telegram (chiavi, bot)? | Chiude la Fase 0 | 0.8 | **Superata (2026-11-01)**: Alpaca non si usa più (ADR-0008); il task 0.8 è annullato. Il bot Telegram serve comunque dalla Fase 4. |
 | Q7 | Il conto **Bybit UE** dell'autore permette margine o derivati, e con che leva? | Senza, la leva resta solo simulata | Fase 8 | **Risposta parziale (2026-11-13)**: per ora spot o leva bassa; gli strumenti si rivedono man mano che la strategia evolve. Resta aperta fino alla Fase 8. |
 | Q8 | **Tasse** sulle plusvalenze cripto in Italia (dal 2026 dovrebbe essere il 33%) e obblighi dichiarativi: verificati con un commercialista? | Con tanti trade piccoli è un costo reale | Fase 9 | Aperta |
-| Q9 | La strategia di partenza **entra mai**? Con `config/strategia.json` (RSI 14 sotto 32, EMA 9/21, volume 1,25×) su 300 serie casuali (circa 81.000 valutazioni) nessun "compra": quando la EMA 9 incrocia la 21 verso l'alto l'RSI non scende mai sotto 48,8 (con le medie semplici sotto 34,8). L'incrocio richiede rialzi recenti, che alzano l'RSI | Senza ingressi il verdetto contro il buy and hold non misura niente; va verificato sui dati veri di Bybit prima di cambiare parametri | 3.0 | Aperta (2026-11-13); si misura nel task 3.0 |
+| Q9 | La strategia di partenza **entra mai**? Con `config/strategia.json` (RSI 14 sotto 32, EMA 9/21, volume 1,25×) su 300 serie casuali (circa 81.000 valutazioni) nessun "compra": quando la EMA 9 incrocia la 21 verso l'alto l'RSI non scende mai sotto 48,8 (con le medie semplici sotto 34,8). L'incrocio richiede rialzi recenti, che alzano l'RSI | Senza ingressi il verdetto contro il buy and hold non misura niente; va verificato sui dati veri di Bybit prima di cambiare parametri | 3.0 | **Risposta (2026-11-17)**: misurata nel 3.0, **non entra mai** (0 "compra" su storico EU) e nessuna delle 12 famiglie provate batte in modo convincente i contanti (entrambe le metà dello storico EU sono in discesa). L'autore sceglie la strada A: ricerca su storico lungo di Bybit globale, ADR-0018. Poi (2026-11-17): la ricerca sul globale (3.0b) porta al filtro di regime come ipotesi per la Fase 4, ADR-0019; per eseguirlo vanno estesi `config/strategia.json` e il valutatore |

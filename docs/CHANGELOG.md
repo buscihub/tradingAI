@@ -9,6 +9,23 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-17 — Task 3.0b: ricerca su storico Bybit globale
+
+- Eseguita fuori dal repository, in `~/Progetti/traderAI-ricerca/`: nessun file di `src/` o `test/` cambia in questo task.
+- Candele orarie BTC/ETH/SOL USDT dello storico globale, cinque famiglie più varianti per il ribasso, doppio costo, regimi, taratura e verifica separate.
+- Taratura 12 gennaio 2022 – 31 dicembre 2023, verifica dal 1 gennaio 2024, costi 0,1% e 0,3% di slippage per lato; regimi di mercato da media a 200 giorni su BTC (emendamento ADR-0018). 312 candidati nel terzo giro, scelti sulla sola taratura.
+- Esito: nessuna famiglia guadagna in modo affidabile nel ribasso. Il migliore è il filtro EMA 720 con ingressi bloccati nel ribasso: +72,0% in verifica con costo 0,3% (80 operazioni, t 1,69, maxDD 31,6%) contro −1,4% del buy and hold. È il migliore di 312 e la verifica è stata guardata più volte: resta un'ipotesi da verificare su dati futuri (ADR-0019, Fase 4).
+- `docs/ricerca/MANIFESTO.sha256` elenca gli hash sha256 di dati e script della ricerca, che restano fuori dal repository.
+- ADR-0018 limita lo storico globale alla sola ricerca. Riga Q9 del §7 aggiornata.
+
+### 2026-11-17 — Task 3.0: verifica di Q9 sulle candele vere
+
+- Nuovo `src/storico.ts`: scarico a ritroso di tutto lo storico orario da Bybit EU, salvato su file; `src/mercato.ts` esteso per la paginazione.
+- Nuovo `src/misuraIngressi.ts`: conta i "compra" di `valuta` con `config/strategia.json` sullo storico, con rapporto formattato.
+- Nuovo comando `bun run misura-q9` in `src/cli.ts` (`--fake` con dati inventati, `--riusa` per lo storico già scaricato). Nessun parametro cambiato.
+- Test: `test/storico.test.ts` e `test/misuraIngressi.test.ts`.
+- Esito: 0 "compra" sullo storico EU, risposta a Q9 nel §7.
+
 ### 2026-11-13 — Manutenzione: scaletta rivista, design con Claude Design
 
 - Fase 5 rinominata "Design e schede" (ADR-0017): nuovo task 5.0 (design system in Claude Design); 5.1 diventa il mockup in Claude Design delle quattro schede, anche da telefono, e dei messaggi Telegram, esportato in un solo file HTML in `docs/design/`; 5.2 fedele al mockup, con i messaggi Telegram allineati. Uscita della fase aggiornata.

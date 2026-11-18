@@ -8,12 +8,13 @@
 
 Il task 3.1 costruisce il portafoglio simulato (A11): apre e chiude posizioni con slippage e commissione (`src/costi.ts`)
 su 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna. I tipi sono già fissati in
-`src/types.ts` (`PosizioneSimulata`, `OperazioneChiusa`, `StatoPortafoglio`), ma la guida e i tipi lasciano aperti sei
+`src/types.ts` (`PosizioneSimulata`, `OperazioneChiusa`, `StatoPortafoglio`), ma la guida e i tipi lasciano aperti sette
 punti. La posizione tiene due prezzi (del segnale ed eseguito) e non dice quale dei due va a `valuta` come
 `prezzoIngresso`. Il `Segnale` non ha un id né un tempo, mentre ADR-0003 vuole id deterministici. A11 chiede il
 risultato "in percentuale" senza dire su quale base. Nel simulato il file del portafoglio è la verità sui soldi
 (regola 5), quindi un file rotto non si può trattare come il testimone. Il tipo non dice se la posizione deve salvare
-quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
+quanto è uscito dalla cassa. `quotaCapitalePct: 33` non dice "33% di cosa". E il capitale iniziale non ha ancora un
+posto. In revisione l'autore ha aggiunto due limiti all'apertura (punto 8).
 
 ## Decisione
 
@@ -27,12 +28,16 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
    anche il `time` dell'ultima candela, quella su cui `valuta` ha deciso. Da lì
    `idSegnale = AAAA-MM-GG-HHMM-MERCATO-lato`, con data e ora **UTC** dell'apertura della candela (come `Candle.time`),
    `MERCATO` come in `Segnale.mercato` e `lato` `buy`/`sell` come `Side`: per esempio `2026-11-18-1400-BTCUSDC-buy`.
+   Il mercato deve rispettare `/^[A-Z0-9]+$/` (solo maiuscole e cifre), altrimenti è un errore: l'id resta adatto
+   all'`orderLinkId` di Bybit. La stessa regola vale per le chiavi e i mercati letti dal file.
    La posizione eredita l'id del segnale che l'ha aperta (`id = idSegnale`), e l'operazione chiusa l'id della posizione.
    Lo stesso `time` diventa `tempoIngresso`, che il portafoglio valida in secondi (intero positivo sotto 10¹¹: un valore
    in millisecondi vale circa 1,7·10¹² e viene respinto), come ADR-0016 gli aveva affidato.
    Ripetere un'operazione non cambia niente:
    - apertura con un id già presente nelle posizioni o nelle operazioni → "già eseguita", stato invariato;
-   - chiusura di una posizione che non c'è più ma è già nello storico → "già eseguita";
+   - chiusura con lo stesso mercato e lo stesso tempo di un'operazione già nello storico → "già eseguita". Lo storico si
+     guarda prima della posizione aperta: dopo una chiusura e una riapertura, la chiusura vecchia ripetuta non tocca la
+     posizione nuova;
    - apertura su un mercato con una posizione aperta (id diverso) → rifiutata;
    - apertura su un mercato dove un'operazione si è chiusa sulla stessa candela o dopo → rifiutata. Senza questa regola,
      una sveglia rilanciata sulla stessa candela dopo una chiusura vedrebbe "nessuna posizione", otterrebbe un "compra"
@@ -50,10 +55,16 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
    di chi chiama (ADR-0003): il portafoglio non ne prende uno suo.
    - **File assente** → portafoglio nuovo, con il capitale iniziale e nessuna posizione. Chi chiama lo dice nel log.
    - **File corrotto** (JSON non valido, `versione` diversa da 1, un numero non finito, cassa negativa, quantità non
-     positiva, una chiave che non coincide con `mercato`, id ripetuti) → errore e ciclo fermo; il file non si tocca,
+     positiva, una chiave che non coincide con `mercato` o non è un mercato valido, `idSegnale` diverso dall'`id`, id
+     ripetuti, un'uscita prima dell'ingresso, `durataSecondi` diversa da uscita meno ingresso) → errore e ciclo fermo; il file non si tocca,
      così si può aprire e capire cosa è successo. A differenza del testimone (ADR-0002), qui "corrotto = assente"
      vorrebbe dire azzerare in silenzio soldi, posizioni e storico.
-   - I file `.tmp-*` rimasti da una scrittura interrotta si ignorano.
+   - I file `portafoglio.json.tmp-*` rimasti da una scrittura interrotta si ignorano in lettura; la scrittura riuscita
+     successiva toglie quelli di processi morti (quelli di un processo vivo restano: potrebbe essere a metà della sua
+     scrittura). Se una scrittura fallisce, il suo temporaneo si cancella e il file vecchio resta.
+   - Prima del `rename` il temporaneo riceve un `fsync`. Protegge dal processo ucciso a metà (provato con `SIGKILL`),
+     non del tutto da uno spegnimento improvviso della macchina: su macOS `fsync` non svuota la cache del disco (servirebbe
+     `F_FULLFSYNC`) e manca l'`fsync` della cartella dopo il `rename`.
 5. **Tipi condivisi, chiarimenti senza modifiche a `src/types.ts`.**
    - La chiave di `StatoPortafoglio.posizioni` è il **mercato**, la stessa stringa di `Segnale.mercato` e del primo
      argomento di `valuta` (per esempio `BTCUSDC`), e deve coincidere con `posizione.mercato`: lo controlla la lettura
@@ -71,6 +82,12 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
    crea il portafoglio nuovo lo riceve da chi chiama. Il numero sta in `src/config.ts`
    (`portafoglio: { capitaleIniziale: 120 }`), perché non è un parametro della strategia e serve solo alla creazione: poi
    vive nel file del portafoglio.
+8. **Due limiti all'apertura li controlla il portafoglio** (decisione dell'autore in revisione):
+   - **numero massimo di posizioni**: se le posizioni aperte sono già `rischio.maxPosizioni` (3 in
+     `config/strategia.json`), l'apertura è rifiutata. Lo fa il portafoglio perché è lui a sapere quante ce ne sono;
+   - **importo minimo d'ordine**: `config.portafoglio.importoMinimo` in `src/config.ts`, 5 USDC, da verificare sul conto
+     Bybit EU. Vale sul controvalore (il valore dell'ordine che vedrebbe l'exchange, commissione esclusa): sotto il
+     minimo l'apertura è rifiutata con il motivo.
 
 ## Alternative considerate
 
@@ -120,8 +137,9 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
 - Al massimo un'operazione per mercato e per candela. Con candele orarie non toglie niente: il valutatore decide una
   volta per candela.
 - Il valutatore resta com'è; `src/types.ts` e `src/costi.ts` restano come sono.
-- `src/config.ts` guadagna una sola voce, `portafoglio.capitaleIniziale` (punto 7).
-- Perdita massima giornaliera e numero massimo di posizioni restano al ciclo (ADR-0015): il portafoglio garantisce solo
-  una posizione per mercato e cassa mai negativa.
-- Resta aperto: l'importo minimo di un ordine su Bybit spot (sotto il quale un'apertura andrebbe rifiutata) non serve
-  nel simulato e si decide nella Fase 9.
+- `src/config.ts` guadagna la sezione `portafoglio` con `capitaleIniziale` (punto 7) e `importoMinimo` (punto 8).
+- Il numero massimo di posizioni passa dal ciclo al portafoglio (punto 8): rivede la ripartizione di ADR-0015 su questo
+  punto. Al ciclo resta la perdita massima giornaliera. Il portafoglio garantisce anche una sola posizione per mercato e
+  cassa mai negativa.
+- L'importo minimo di 5 USDC è una stima: va verificato sul conto Bybit EU prima della Fase 9.
+- Gli errori di `src/costi.ts` arrivano a chi chiama come `ErrorePortafoglio`, con il messaggio originale dentro.

@@ -20,11 +20,13 @@ describe("prezzoEseguito", () => {
 });
 
 describe("acquista e vendi", () => {
-  test("la commissione si prende dall'importo e la quantità usa il prezzo peggiorato", () => {
+  test("la commissione si applica sul controvalore e la quantità usa il prezzo peggiorato (A11)", () => {
     const a = acquista(40, 2000, base);
+    const controvalore = a.quantita * a.prezzoEseguito;
     expect(a.speso).toBe(40);
-    expect(a.commissione).toBeCloseTo(0.1, 10);
-    expect(a.quantita).toBeCloseTo(39.9 / 2002, 12);
+    expect(a.prezzoEseguito).toBeCloseTo(2002, 10);
+    expect(a.commissione).toBeCloseTo(controvalore * 0.0025, 12);
+    expect(controvalore + a.commissione).toBeCloseTo(40, 12);
   });
 
   test("la vendita toglie lo slippage dal prezzo e la commissione dal controvalore", () => {

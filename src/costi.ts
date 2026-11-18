@@ -2,8 +2,9 @@ import type { Costi, Side } from "./types.ts";
 
 // Costi di un'operazione simulata: commissione e slippage per lato (A11, regola 13 del §2). Funzioni pure.
 // Solo il portafoglio le usa (ADR-0016): il valutatore decide sul lordo, così i costi non si contano due volte.
-// Convenzione moltiplicativa, la stessa della ricerca (ADR-0020): lo slippage peggiora il prezzo, la commissione si
-// prende sul controvalore. Le percentuali arrivano in punti (0,25 = 0,25%), come in config/strategia.json.
+// Come chiede A11: lo slippage peggiora il prezzo (più alto in acquisto, più basso in vendita) e la commissione si
+// applica sul controvalore, in acquisto e in vendita. Le percentuali arrivano in punti (0,25 = 0,25%), come in
+// config/strategia.json.
 // Chi chiama sbaglia (costi negativi, prezzi non positivi) → errore: un numero sbagliato qui falserebbe ogni risultato.
 
 const frazione = (pct: number) => pct / 100;
@@ -31,13 +32,14 @@ export function prezzoEseguito(riferimento: number, lato: Side, c: Costi): numbe
 
 export type Acquisto = { quantita: number; prezzoEseguito: number; commissione: number; speso: number };
 
-// Si spende `importo` in tutto: la commissione si prende da lì, il resto compra al prezzo peggiorato.
+// Si spende `importo` in tutto, commissione compresa: controvalore + commissione sul controvalore = importo.
 // Così la cassa non va mai sotto zero: chi chiama sa esattamente quanto esce.
 export function acquista(importo: number, riferimento: number, c: Costi): Acquisto {
   validaPositivo("importo", importo);
   const prezzo = prezzoEseguito(riferimento, "buy", c);
-  const commissione = importo * frazione(c.commissionePct);
-  return { quantita: (importo - commissione) / prezzo, prezzoEseguito: prezzo, commissione, speso: importo };
+  const controvalore = importo / (1 + frazione(c.commissionePct));
+  const commissione = importo - controvalore;
+  return { quantita: controvalore / prezzo, prezzoEseguito: prezzo, commissione, speso: importo };
 }
 
 export type Vendita = { incasso: number; prezzoEseguito: number; commissione: number; lordo: number };
@@ -50,11 +52,12 @@ export function vendi(quantita: number, riferimento: number, c: Costi): Vendita 
   return { incasso: lordo - commissione, prezzoEseguito: prezzo, commissione, lordo };
 }
 
-// Perdita esatta, in punti percentuali, di un acquisto e una vendita allo stesso prezzo: (1 − (1−f)²·(1−s)/(1+s))·100.
+// Perdita esatta, in punti percentuali, di un acquisto e una vendita allo stesso prezzo:
+// (1 − (1−f)·(1−s) / ((1+f)·(1+s)))·100.
 // Vale circa 2f + 2s (due commissioni più due slippage, la verifica di A11); lo scarto è del secondo ordine.
 export function costoGiroPct(c: Costi): number {
   validaCosti(c);
   const f = frazione(c.commissionePct);
   const s = frazione(c.slippagePct);
-  return (1 - ((1 - f) ** 2 * (1 - s)) / (1 + s)) * 100;
+  return (1 - ((1 - f) * (1 - s)) / ((1 + f) * (1 + s))) * 100;
 }

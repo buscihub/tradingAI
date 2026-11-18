@@ -9,6 +9,13 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
+
+- `docs/DESIGN_DOC.md`: nuove righe 3.0c, 3.0d e 3.5 nel §5.1 (nessuna spuntata); ADR-0020…0023 prenotati nel §6.
+- `src/types.ts`: tipi condivisi `Costi`, `PosizioneSimulata`, `OperazioneChiusa`, `StatoPortafoglio`, `Istantanea`, `Curva`, `NomeBenchmark`, fissati prima dei rami paralleli.
+- `src/costi.ts`: `prezzoEseguito`, `acquista`, `vendi`, `costoGiroPct`, `validaCosti`.
+- `test/costi.test.ts`: 10 test; suite intera a 142 test.
+
 ### 2026-11-17 — Task 3.0b: ricerca su storico Bybit globale
 
 - Eseguita fuori dal repository, in `~/Progetti/traderAI-ricerca/`: nessun file di `src/` o `test/` cambia in questo task.

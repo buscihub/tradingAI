@@ -123,9 +123,11 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - [x] 3.0b Ricerca della strategia su storico Bybit globale (ADR-0018): candele orarie BTC/ETH/SOL USDT, cinque famiglie
   più varianti per il ribasso, doppio costo, regimi, taratura e verifica separate. Eseguita fuori dal repository
   (`~/Progetti/traderAI-ricerca/`); esito: ipotesi del filtro di regime, ADR-0019
-- [ ] 3.0c Ricerca dello short a margine e combinazione long/short/contanti per regime (ADR-0020): famiglie short a lista
-  fissa, elezione sulla sola taratura, selettore a regole fisse, periodo non toccato (BTC/ETH 2017–2021) usato una volta.
-  Eseguita fuori dal repository; uno short eletto non entra nel ciclo operativo senza Q7 e un ADR nuovo
+- [ ] 3.0c Ricerca dello short a margine e combinazione long/short/contanti per regime (ADR-0020, da scrivere prima di
+  qualsiasi test): famiglie short a lista fissa, elezione sulla sola taratura, selettore a regole fisse, un periodo non
+  toccato usato una volta. Fonte e intervallo del periodo non toccato, l'eventuale deroga alla regola 2 e il rapporto con
+  ADR-0019 li decide ADR-0020. Eseguita fuori dal repository; uno short eletto non entra nel ciclo operativo senza Q7 e
+  un ADR nuovo
 - [ ] 3.0d Estendere `config/strategia.json` e il valutatore per il filtro di regime ADR-0019 (ADR-0021), con la strategia
   di partenza ancora esprimibile
 - [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)

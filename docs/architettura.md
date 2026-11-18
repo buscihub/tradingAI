@@ -60,6 +60,7 @@ Gli altri sono della Fase 0, archiviata.
 | `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. |
 | `storico.ts` | scarica tutto lo storico orario di un simbolo da Bybit EU a ritroso, in pagine da 1000 candele, e lo salva su file (`storicoDir`, `scaricaStorico`, `caricaStorico`). |
 | `misuraIngressi.ts` | `misuraIngressi` e `formattaMisura`: contano quante volte `valuta` dà "compra" sullo storico con la strategia data. Solo misura (task 3.0, comando `misura-q9`). |
+| `costi.ts` | costi del portafoglio simulato come funzioni pure: `prezzoEseguito` (slippage), `acquista`, `vendi`, `costoGiroPct` (costo di un giro completo), `validaCosti`. I tipi condivisi stanno in `types.ts`. |
 | `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
 | `types.ts` | tipi condivisi e interfacce |
 | `demo.ts` | le cinque demo senza chiavi |
@@ -104,7 +105,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 118 test, tutti con broker, cervello e rete finti.
+`bun test`: 142 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
@@ -113,6 +114,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 - `test/indicatori.test.ts` (22): medie, RSI, rapporto di volume e incrocio su serie scritte a mano, dati insufficienti.
 - `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
 - `test/valutatore.test.ts` (33): ingresso con le tre condizioni, uscite e loro priorità, soglie esatte, dati insufficienti, determinismo, argomenti non modificati.
+- `test/costi.test.ts` (10): prezzo eseguito con slippage, acquisto e vendita, costo del giro, validazione dei costi.
 
 ## Aggiungere un pezzo
 

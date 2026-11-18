@@ -1,7 +1,7 @@
 # ADR-0021: Il filtro di regime nel file della strategia e nel valutatore
 
 - **Data:** 2026-11-18
-- **Stato:** Proposta (i punti 3 e 4 della decisione sono scelte dell'autore, ancora aperte)
+- **Stato:** Accettata (2026-11-18; i punti 3 e 4 sono scelte dell'autore)
 - **Task collegato:** §5.1 · 3.0d
 
 ## Contesto
@@ -126,45 +126,46 @@ export function valuta(
   (come oggi per un indicatore incalcolabile); in uscita la sola condizione `sottoEma` non scatta, mentre lo stop
   continua a funzionare.
 
-### 3. Regime non calcolabile — **da decidere dall'autore**
+### 3. Regime non calcolabile: gli ingressi si bloccano (scelta dell'autore)
 
 Quando le candele di BTC sono meno di 8.761 (storico EU prima di agosto 2026, ciclo con una finestra troppo corta,
-ripartenza da zero dopo una lunga pausa di `updateCandles`) il regime non esiste. Alternative:
+ripartenza da zero dopo una lunga pausa di `updateCandles`) il regime non esiste e **`valuta` non dà ingressi**
+(null, come per ogni indicatore incalcolabile). Nessun campo nel file: il comportamento è uno solo.
 
-- **A. Blocca gli ingressi** (`valuta` dà null, come per ogni indicatore incalcolabile). Pro: mai un ingresso senza la
-  condizione che ADR-0019 considera essenziale; una finestra sbagliata nel ciclo (oggi `maxCandles` è 500) si vede
-  subito, perché la strategia non entra mai, invece di perdere il filtro in silenzio; con la EMA calcolata su almeno
-  8.761 candele il seme iniziale non pesa più. Contro: sullo storico EU la curva del task 3.5 avrebbe ingressi solo
-  da agosto 2026, circa tre mesi e poche operazioni.
-- **B. Non blocca** (il filtro si spegne, la condizione `regimeBtc` diventa informativa e il motivo dice "regime non
-  calcolabile"). Pro: come la ricerca (`gateEntry` bloccava solo le ore con regime "ribasso"); la curva del 3.5 copre
-  tutto lo storico EU. Contro: il primo anno di EU è in discesa (ADR-0018) e lì la strategia girerebbe senza il blocco
-  che la protegge; un errore di configurazione del ciclo spegnerebbe il filtro per sempre senza che nessuno se ne
-  accorga; con poche candele la EMA 720 si allontana da quella della ricerca (con 720 candele è la media semplice,
-  con 1.440 il seme pesa ancora circa il 13,5%).
-- **C. Campo nel file**, `regimeBtc.seNonCalcolabile: "blocca" | "consenti"`, obbligatorio. Pro: la scelta è
-  dichiarata e il 3.5 può tracciare entrambe le curve cambiando una parola. Contro: un campo in più da validare, e
-  resta da scegliere il valore del file del ciclo.
-- *Scartate:* riempire il buco con lo storico globale (ADR-0018 vieta che entri nel ciclo operativo; servirebbe una
-  deroga e un ADR); un regime ridotto con la sola media a 4.800 quando mancano le 8.760 (inventa una regola che la
-  ricerca non ha provato).
+Perché: mai un ingresso senza la condizione che ADR-0019 considera essenziale; una finestra sbagliata nel ciclo (oggi
+`maxCandles` è 500) si vede subito, perché la strategia non entra mai, invece di perdere il filtro in silenzio; e con
+la EMA calcolata su almeno 8.761 candele il seme iniziale non pesa più. Il prezzo: sullo storico EU la curva del task
+3.5 ha ingressi solo da agosto 2026, circa tre mesi e poche operazioni. Le uscite non dipendono dal regime e
+funzionano sempre.
 
-Proposta di chi scrive, da confermare: **A**, eventualmente con **C** se il 3.5 deve mostrare anche la curva senza
-blocco.
+Alternative scartate:
 
-### 4. Quale strategia sta in `config/strategia.json` — **da decidere dall'autore**
+- **Non bloccare** (il filtro si spegne e il motivo dice "regime non calcolabile") — è quello che faceva la ricerca
+  (`gateEntry` bloccava solo le ore in "ribasso") e la curva del 3.5 coprirebbe tutto lo storico EU; ma il primo anno
+  di EU è in discesa (ADR-0018) e lì la strategia girerebbe senza il blocco che la protegge, un errore di
+  configurazione del ciclo spegnerebbe il filtro per sempre senza che nessuno se ne accorga, e con poche candele la EMA
+  720 si allontana da quella della ricerca (con 720 candele è la media semplice, con 1.440 il seme pesa ancora circa il
+  13,5%).
+- **Campo nel file** (`regimeBtc.seNonCalcolabile: "blocca" | "consenti"`) — dichiara la scelta e permetterebbe al 3.5
+  di tracciare due curve, ma è un campo in più da validare per un comportamento che l'autore vuole unico.
+- **Riempire il buco con lo storico globale** — ADR-0018 vieta che entri nel ciclo operativo; servirebbe una deroga.
+- **Regime ridotto alla sola media a 4.800** quando mancano le 8.760 — inventa una regola che la ricerca non ha
+  provato.
 
-- **D1. Resta la strategia di partenza fino alla Fase 4** (solo nella nuova forma: `tipo`, campi `null`). Il filtro
-  vive nei test come configurazione di prova; il passaggio è un task della Fase 4 (o del 3.5) insieme a `maxCandles`.
-  Pro: il comando di misura del 3.0 (`misuraIngressi`) e il suo test, che chiamano `valuta` senza contesto, continuano
-  a funzionare e il numero di Q9 resta riproducibile; nessun file fuori dal perimetro cambia comportamento. Contro: per
-  qualche settimana il file descrive una strategia che non entra mai.
-- **D2. Passa subito al filtro**, e la strategia di partenza si conserva in un file a parte (per esempio
-  `config/strategia-partenza.json`) per la misura del 3.0. Pro: il file dice quello che il progetto ha scelto
-  (ADR-0019) e il 3.5 lo legge direttamente. Contro: tocca file fuori dal perimetro del 3.0d (`misuraIngressi`, il suo
-  test, `cli.ts`, un file di configurazione nuovo), e il ciclo con `maxCandles` 500 non potrebbe comunque eseguirla.
+### 4. `config/strategia.json` passa subito al filtro (scelta dell'autore)
 
-Proposta di chi scrive, da confermare: **D1**.
+`config/strategia.json` contiene da subito il filtro di ADR-0019 (il primo esempio del punto 1). La strategia di
+partenza, nella forma nuova e con gli stessi numeri, si conserva in **`config/strategia-partenza.json`**: la legge il
+comando `misura-q9` (`misuraIngressi`), così il numero di Q9 resta riproducibile. `misuraIngressi` accetta solo la
+variante `rsiIncrocio`, perché misura quella; con un'altra variante lancia un errore.
+
+Perché: il file della strategia dice quello che il progetto ha scelto (ADR-0019), e il task 3.5 lo legge
+direttamente. Il ciclo con `maxCandles` 500 non potrebbe comunque eseguirla, ma il ciclo arriva con la Fase 4.
+
+Alternativa scartata:
+
+- **Tenere la strategia di partenza fino alla Fase 4**, con il filtro solo nei test — nessun file fuori da strategia e
+  valutatore sarebbe cambiato, ma per settimane il file avrebbe descritto una strategia che non entra mai (Q9).
 
 ## Alternative considerate
 
@@ -184,24 +185,24 @@ Proposta di chi scrive, da confermare: **D1**.
   mappa sposta su chi chiama la scelta della chiave; rimandata a quando servirà davvero (per esempio ADR-0020).
 - **Leggere le candele di BTC dentro `valuta`** — file o rete in una funzione pura, contro ADR-0016; scartata.
 - **Un campo di riscaldamento della EMA nel file** (minimo di candele oltre il periodo) — risolve un problema che il
-  punto 3A risolve già: con almeno 8.761 candele il seme è irrilevante; rimandata.
+  punto 3 risolve già: senza regime non si entra, e con almeno 8.761 candele il seme è irrilevante; rimandata.
 
 ## Conseguenze
 
 - `parseStrategia`, il tipo `Strategia` e `valuta` cambiano; `Segnale`, `PosizioneAperta`, `rischio` e `costi` no.
   Le chiamate esistenti a `valuta` con quattro argomenti restano valide per le strategie senza regime.
-- **File fuori dal perimetro del 3.0d che vanno toccati comunque:** `src/misuraIngressi.ts` (legge
-  `s.ingresso.rsi`, `medie`, `volume`: con l'unione discriminata deve controllare `tipo === "rsiIncrocio"` e rifiutare
-  le altre varianti, perché misura solo la strategia di partenza) e `test/misuraIngressi.test.ts` (l'oggetto di prova
-  deve avere `tipo` e i campi `null`). Senza queste modifiche il test si rompe e `tsc` segnala errori.
-- **Il ciclo (Fase 4) deve tenere almeno 8.761 candele per coin**: oggi `config.market.maxCandles` è 500 e
-  `updateCandles` scarica al più 1.000 candele per richiesta e riparte da zero dopo una lunga pausa. Va deciso nel
-  task 4.1 (o nel passaggio di `config/strategia.json` al filtro), non qui.
+- Fuori da strategia e valutatore cambiano solo: `src/misuraIngressi.ts` (accetta solo la variante `rsiIncrocio`),
+  il suo test (oggetto di prova nella forma nuova, file `config/strategia-partenza.json`) e in `src/cli.ts` il percorso
+  del file letto da `misura-q9`.
+- **Il ciclo (task 4.1) deve tenere almeno 8.761 candele per coin**, BTC compreso: con meno il regime non è
+  calcolabile e il filtro non entra mai (punto 3). Oggi `config.market.maxCandles` è 500 e `updateCandles` scarica al
+  più 1.000 candele per richiesta e riparte da zero dopo una lunga pausa: va sistemato nel 4.1.
+- **Il regime su Bybit EU si calcola su BTC/USDC**, non su BTC/USDT del globale come nella ricerca: sulle stesse ore
+  le due serie possono dare regimi diversi vicino alle soglie.
 - Il costo per chiamata cresce da poche centinaia a circa 13.000 operazioni (EMA su 8.761 chiusure più una media a
   4.800); per la curva del 3.5 (circa 11.000 candele × 3 coin) restano pochi secondi.
-- Il regime si calcola su BTC/USDC di Bybit EU, non su BTC/USDT del globale come nella ricerca: sulle stesse ore le
-  due serie possono dare regimi diversi vicino alle soglie.
 - Le candele si contano, non le ore: se lo storico EU ha buchi (`trovaBuchi` in `storico.ts`), 8.760 candele coprono
   un po' più di un anno. È la stessa convenzione della ricerca.
-- Restano aperti, oltre ai punti 3 e 4: il criterio della Fase 7 da rivedere (ADR-0019) e quale prezzo d'ingresso
-  entra nello stop del 15% (ADR-0022, task 3.1).
+- Sullo storico EU il filtro entra solo da agosto 2026 (punto 3): la curva del 3.5 avrà poche operazioni.
+- Restano aperti il criterio della Fase 7 da rivedere (ADR-0019) e quale prezzo d'ingresso entra nello stop del 15%
+  (ADR-0022, task 3.1).

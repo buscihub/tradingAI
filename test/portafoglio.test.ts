@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "../src/config.ts";
@@ -294,4 +294,156 @@ describe("file del portafoglio", () => {
     const a = aperto(nuovoPortafoglio(120), "BTCUSDC", 100);
     expect(validaStato(structuredClone(a.stato))).toEqual(a.stato);
   });
+});
+
+// --- Rompilo: guasti sulle scritture del file del portafoglio -------------------------------------------------------
+// Il file è la verità sui soldi (regola 5): ogni guasto deve finire con il file vecchio o quello nuovo, mai con un
+// portafoglio azzerato in silenzio.
+
+const MODULO = join(import.meta.dir, "..", "src", "portafoglio.ts");
+
+// Uno stato valido con `n` operazioni chiuse: serve un file grande, così una scrittura dura abbastanza da essere
+// interrotta a metà.
+function statoGrande(n: number, cassa = 120): StatoPortafoglio {
+  const s = nuovoPortafoglio(120);
+  s.cassa = cassa;
+  for (let i = 0; i < n; i++) {
+    s.operazioni.push({
+      id: `op-${i}`, mercato: "BTCUSDC", quantita: 0.1, prezzoIngresso: 100, prezzoUscita: 101,
+      tempoIngresso: T + i * ORA, tempoUscita: T + i * ORA + 60, durataSecondi: 60, risultato: 0.1, risultatoPct: 0.25,
+      commissioni: 0.05, motivoIngresso: "ingresso di prova con un motivo lungo come quelli veri del valutatore",
+      motivoUscita: "uscita di prova con un motivo lungo come quelli veri del valutatore",
+    });
+  }
+  return s;
+}
+
+// Un sottoprocesso Bun che esegue `corpo` con il modulo del portafoglio già importato come `P`.
+const figlio = (corpo: string) =>
+  Bun.spawn(["bun", "-e", `const P = await import(${JSON.stringify(MODULO)});\n${corpo}`], { stdout: "pipe", stderr: "pipe" });
+
+const scritto = (d: string, s: StatoPortafoglio) => {
+  scriviPortafoglio(d, s);
+  return readFileSync(portafoglioPath(d), "utf8");
+};
+
+describe("rompilo: file del portafoglio", () => {
+  test("file scritto a metà (troncato) → errore leggibile, il file resta com'era", () => {
+    const d = dir();
+    const intero = scritto(d, statoGrande(3));
+    const meta = intero.slice(0, Math.floor(intero.length / 2));
+    writeFileSync(portafoglioPath(d), meta);
+    expect(() => leggiPortafoglio(d, 120)).toThrow(/corrotto \(JSON non valido\)/);
+    expect(readFileSync(portafoglioPath(d), "utf8")).toBe(meta);
+  });
+
+  test("file vuoto → errore, non un portafoglio nuovo da 120", () => {
+    const d = dir();
+    writeFileSync(portafoglioPath(d), "");
+    expect(() => leggiPortafoglio(d, 120)).toThrow(ErrorePortafoglio);
+  });
+
+  test("file corrotto con JSON valido: ogni numero impossibile → errore, file intatto", () => {
+    const base = aperto(nuovoPortafoglio(120), "BTCUSDC", 100).stato;
+    const guasti: [string, (s: any) => void][] = [
+      ["versione", (s) => { s.versione = 2; }],
+      ["cassa", (s) => { s.cassa = -1; }],
+      ["cassa", (s) => { s.cassa = null; }], // un NaN finito nel JSON diventa null
+      ["quantita", (s) => { s.posizioni.BTCUSDC.quantita = 0; }],
+      ["diverso dalla chiave", (s) => { s.posizioni.ETHUSDC = s.posizioni.BTCUSDC; delete s.posizioni.BTCUSDC; }],
+      ["tempoIngresso", (s) => { s.posizioni.BTCUSDC.tempoIngresso = T * 1000; }],
+      ["id ripetuto", (s) => { s.operazioni.push({ ...statoGrande(1).operazioni[0], id: s.posizioni.BTCUSDC.id }); }],
+      ["operazioni", (s) => { s.operazioni = {}; }],
+    ];
+    for (const [atteso, rompi] of guasti) {
+      const d = dir();
+      const s: any = structuredClone(base);
+      rompi(s);
+      const testo = JSON.stringify(s);
+      writeFileSync(portafoglioPath(d), testo);
+      expect(() => leggiPortafoglio(d, 120)).toThrow(atteso);
+      expect(readFileSync(portafoglioPath(d), "utf8")).toBe(testo);
+    }
+    const d = dir();
+    writeFileSync(portafoglioPath(d), "[]");
+    expect(() => leggiPortafoglio(d, 120)).toThrow("atteso un oggetto");
+  });
+
+  test("assente con un .tmp orfano di una scrittura interrotta → nuovo; presente → vale il file, il .tmp si ignora", () => {
+    const d = dir();
+    writeFileSync(`${portafoglioPath(d)}.tmp-99999`, '{"versione":1,"cass');
+    expect(leggiPortafoglio(d, 120).nuovo).toBe(true);
+    const s = aperto(nuovoPortafoglio(120), "BTCUSDC", 100).stato;
+    scriviPortafoglio(d, s);
+    expect(leggiPortafoglio(d, 120)).toEqual({ stato: s, nuovo: false });
+  });
+
+  test("stato con un numero impossibile in memoria → non si scrive, il file precedente resta", () => {
+    const d = dir();
+    const prima = scritto(d, nuovoPortafoglio(120));
+    const rotto = { ...nuovoPortafoglio(120), cassa: NaN };
+    expect(() => scriviPortafoglio(d, rotto)).toThrow(/cassa NaN/);
+    expect(readFileSync(portafoglioPath(d), "utf8")).toBe(prima);
+    expect(readdirSync(d)).toEqual(["portafoglio.json"]);
+  });
+
+  test("scrittura che fallisce (il percorso è occupato da una cartella) → errore, nessun .tmp lasciato in giro", () => {
+    const d = dir();
+    mkdirSync(portafoglioPath(d));
+    expect(() => scriviPortafoglio(d, nuovoPortafoglio(120))).toThrow();
+    expect(readdirSync(d)).toEqual(["portafoglio.json"]);
+    expect(() => leggiPortafoglio(d, 120)).toThrow(/non leggibile/);
+  });
+
+  test("due processi che scrivono insieme → ogni lettura è un portafoglio valido, alla fine uno dei due", async () => {
+    const d = dir();
+    scriviPortafoglio(d, nuovoPortafoglio(120));
+    const scrittore = (cassaBase: number) => figlio(`
+      const s = P.nuovoPortafoglio(120);
+      for (let i = 0; i < 200; i++) P.scriviPortafoglio(${JSON.stringify(d)}, { ...s, cassa: ${cassaBase} + i / 1000 });
+    `);
+    const a = scrittore(10);
+    const b = scrittore(50);
+    let finito = false;
+    const fine = Promise.all([a.exited, b.exited]).then(() => { finito = true; });
+    let letture = 0;
+    while (!finito) {
+      const { stato } = leggiPortafoglio(d, 120); // lancia se trova un file a metà
+      expect(stato.capitaleIniziale).toBe(120);
+      letture++;
+      await Bun.sleep(0);
+    }
+    await fine;
+    expect(a.exitCode).toBe(0);
+    expect(b.exitCode).toBe(0);
+    expect(letture).toBeGreaterThan(0);
+    const cassa = leggiPortafoglio(d, 120).stato.cassa;
+    expect([10.199, 50.199].some((c) => Math.abs(c - cassa) < 1e-9)).toBe(true);
+    expect(readdirSync(d)).toEqual(["portafoglio.json"]);
+  }, 30_000);
+
+  test("processo ucciso (SIGKILL) durante il salvataggio → il file è il vecchio o il nuovo, mai a metà", async () => {
+    for (let giro = 0; giro < 3; giro++) {
+      const d = dir();
+      scriviPortafoglio(d, statoGrande(10, 1));
+      // Lo stato grande si costruisce nel figlio: passarlo per intero sulla riga di comando supera il limite di argv.
+      const op = statoGrande(1).operazioni[0];
+      const p = figlio(`
+        let i = 0;
+        const op = ${JSON.stringify(op)};
+        const grande = { ...P.nuovoPortafoglio(120), operazioni: Array.from({ length: 4000 }, (_, k) => ({ ...op, id: "op-" + k })) };
+        for (;;) P.scriviPortafoglio(${JSON.stringify(d)}, { ...grande, cassa: 2 + (i++ % 100) });
+      `);
+      // Aspetta la prima scrittura completa del figlio, poi lo uccide in un momento qualsiasi.
+      while (leggiPortafoglio(d, 120).stato.operazioni.length === 10) await Bun.sleep(5);
+      await Bun.sleep(20 + giro * 37);
+      p.kill("SIGKILL");
+      await p.exited;
+      expect(p.signalCode).toBe("SIGKILL");
+      const { stato, nuovo } = leggiPortafoglio(d, 120);
+      expect(nuovo).toBe(false);
+      expect(stato.operazioni.length).toBe(4000);
+      expect(stato.cassa).toBeGreaterThanOrEqual(2);
+    }
+  }, 60_000);
 });

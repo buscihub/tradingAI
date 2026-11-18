@@ -1,4 +1,4 @@
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { acquista, vendi } from "./costi.ts";
 import type { Strategia } from "./strategia.ts";
@@ -299,12 +299,19 @@ export function scriviPortafoglio(dir: string, stato: StatoPortafoglio): void {
   mkdirSync(dir, { recursive: true });
   const f = portafoglioPath(dir);
   const tmp = `${f}.tmp-${process.pid}`;
-  const fd = openSync(tmp, "w");
   try {
-    writeSync(fd, JSON.stringify(stato, null, 2));
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
+    const fd = openSync(tmp, "w");
+    try {
+      // writeFileSync su un descrittore ripete la scrittura finché è completa; writeSync potrebbe scriverne solo una parte.
+      writeFileSync(fd, JSON.stringify(stato, null, 2));
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, f);
+  } catch (e) {
+    // Disco pieno, permessi, percorso occupato: il file vecchio resta com'è, e il temporaneo non resta in giro.
+    rmSync(tmp, { force: true });
+    throw e;
   }
-  renameSync(tmp, f);
 }

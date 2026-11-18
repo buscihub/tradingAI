@@ -9,8 +9,13 @@ import type { Curva, NomeBenchmark, OperazioneChiusa } from "./types.ts";
 
 const ultimo = <T>(v: T[]): T | undefined => v[v.length - 1];
 
-// Capitale attuale: valore dell'ultima istantanea. Curva vuota → null.
+// Regola sui dati sporchi: se una qualunque istantanea ha valore o tempo non finito (NaN, Infinity) la metrica sulla
+// curva vale null. Meglio nessun numero che un NaN che si propaga in silenzio o un valore che finge di essere vero.
+const curvaFinita = (curva: Curva): boolean => curva.every((p) => Number.isFinite(p.valore) && Number.isFinite(p.time));
+
+// Capitale attuale: valore dell'ultima istantanea. Curva vuota o con punti non finiti → null.
 export function capitaleAttuale(curva: Curva): number | null {
+  if (!curvaFinita(curva)) return null;
   return ultimo(curva)?.valore ?? null;
 }
 
@@ -18,7 +23,7 @@ export function capitaleAttuale(curva: Curva): number | null {
 export function variazionePct(curva: Curva): number | null {
   const prima = curva[0];
   const ultima = ultimo(curva);
-  if (!prima || !ultima || curva.length < 2 || !(prima.valore > 0)) return null;
+  if (!prima || !ultima || curva.length < 2 || !(prima.valore > 0) || !curvaFinita(curva)) return null;
   return (ultima.valore / prima.valore - 1) * 100;
 }
 
@@ -59,11 +64,12 @@ export function winRate(ops: OperazioneChiusa[]): number | null {
 }
 
 export function miglioreOperazionePct(ops: OperazioneChiusa[]): number | null {
-  return ops.length === 0 ? null : Math.max(...ops.map((o) => o.risultatoPct));
+  // reduce e non Math.max(...spread): lo spread di un array enorme manda in overflow lo stack.
+  return ops.length === 0 ? null : ops.reduce((m, o) => Math.max(m, o.risultatoPct), -Infinity);
 }
 
 export function peggioreOperazionePct(ops: OperazioneChiusa[]): number | null {
-  return ops.length === 0 ? null : Math.min(...ops.map((o) => o.risultatoPct));
+  return ops.length === 0 ? null : ops.reduce((m, o) => Math.min(m, o.risultatoPct), Infinity);
 }
 
 const media = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
@@ -81,7 +87,7 @@ export function risultatoMedioPerdenti(ops: OperazioneChiusa[]): number | null {
 // (20 = -20% dal picco). Si calcola sulla serie delle istantanee nell'ordine dato (cronologico). Curva vuota → null;
 // una curva che non scende mai ha drawdown 0, che qui è un dato vero e non un'assenza.
 export function drawdownMassimoPct(curva: Curva): number | null {
-  if (curva.length === 0) return null;
+  if (curva.length === 0 || !curvaFinita(curva)) return null;
   let picco = curva[0]!.valore;
   let peggiore = 0;
   for (const { valore } of curva) {

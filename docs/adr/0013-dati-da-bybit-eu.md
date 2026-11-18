@@ -33,3 +33,5 @@ formato di ADR-0007, cambia solo l'indirizzo in `src/config.ts`.
   candela.
 - Commissione spot vista sul sito per il conto dell'autore: 0,25% per lato (da usare nel task 2.2).
 - Le candele salvate prima di questa decisione vengono dal globale: se ce ne sono, vanno riscaricate.
+- Deroga del 2026-11-17 (ADR-0018): lo storico di Bybit globale si può usare per la sola ricerca; candele, prezzi e ciclo
+  operativo restano su Bybit EU.

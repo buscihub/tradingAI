@@ -58,6 +58,8 @@ Gli altri sono della Fase 0, archiviata.
 | `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. |
 | `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso e uscita li applica `valuta()`, i costi il portafoglio (3.1, ADR-0016); perdita giornaliera e posizioni massime il ciclo (Fase 4). |
 | `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. |
+| `storico.ts` | scarica tutto lo storico orario di un simbolo da Bybit EU a ritroso, in pagine da 1000 candele, e lo salva su file (`storicoDir`, `scaricaStorico`, `caricaStorico`). |
+| `misuraIngressi.ts` | `misuraIngressi` e `formattaMisura`: contano quante volte `valuta` dà "compra" sullo storico con la strategia data. Solo misura (task 3.0, comando `misura-q9`). |
 | `config.ts` | tutti i numeri: capitale, sveglie, gabbia, mercato, timeout |
 | `types.ts` | tipi condivisi e interfacce |
 | `demo.ts` | le cinque demo senza chiavi |

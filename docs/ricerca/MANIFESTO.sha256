@@ -1,0 +1,14 @@
+# sha256 dei dati e degli script di ricerca fuori repository (~/Progetti/traderAI-ricerca/), ADR-0018 e ADR-0019.
+# Generato il 2026-11-18 con: shasum -a 256 (percorsi relativi a ~/Progetti/traderAI-ricerca/).
+3629099087301bb30f16cc5b245085f20ed18ab24bfe0d8009a07a6c4e120e5f  dati-globali/BTCUSDT.json
+bb3ba795a1826857305705b2d38e11d750fb88dfe39ec7fe303aa6e5640b56e6  dati-globali/ETHUSDT.json
+775fa6289e9fcef86885427e120a177d5ce64c085ca0a5923db30448397f714c  dati-globali/SOLUSDT.json
+21dabf9d52fe9e8306cc597f5736e60453c7331cd005e0329b1af83ad62605de  script/fetch-global.ts
+4f0de3fbb2bf9c98afb80b774b05985030ac4f00656c47514a7c6a715eca400d  script/lab-global.ts
+eed7a38b6e1cf28c023ac29709dcc5445962c6c0f5ba6cdf28d4e6cb6aefe2c3  script/lab-global2.ts
+1317e4bc6e0b9feea4b081e6fca2a29b771831535d616fa92b5bd9447d72a461  script/lab-global3.ts
+5d30fae1a70d188757d447a176e53eb6dea92906fd45cd5451570971e063d019  script/lab-global4.ts
+a422220d7fb4bd63b846d1902529f5502d3a9c4bae17b857a14af45030ac5dfb  script/lab-global5.ts
+e13989c01e0d76f736cf612521d48d8ee0bd915f5fc2634911036fecac631b0b  script/lab-global6.ts
+2a077e7e2b5d7f9b1edc19ebce4cbf60129a444f511cb8236c91466429052d65  script/lab-stop.ts
+0d05e6553d9eab81069baa898221d281cc44f111c0011000f667ceb1f4958123  risultati-global.json

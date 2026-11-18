@@ -1,7 +1,7 @@
 # ADR-0022: Portafoglio simulato: prezzo del segnale al valutatore, id dalla candela, file che non si azzera
 
 - **Data:** 2026-11-18
-- **Stato:** Proposta
+- **Stato:** Accettata
 - **Task collegato:** §5.1 · 3.1
 
 ## Contesto
@@ -68,8 +68,8 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
    perdite si reinvestono, come succede nei benchmark buy and hold, così il confronto è alla pari. Un importo non
    positivo → apertura rifiutata.
 7. **Il capitale iniziale (120 USDC) è un argomento**, non un numero scritto in `src/portafoglio.ts`: la funzione che
-   crea il portafoglio nuovo lo riceve da chi chiama. Il numero va in `src/config.ts` (proposta:
-   `portafoglio: { capitaleIniziale: 120 }`), perché non è un parametro della strategia e serve solo alla creazione: poi
+   crea il portafoglio nuovo lo riceve da chi chiama. Il numero sta in `src/config.ts`
+   (`portafoglio: { capitaleIniziale: 120 }`), perché non è un parametro della strategia e serve solo alla creazione: poi
    vive nel file del portafoglio.
 
 ## Alternative considerate
@@ -120,8 +120,8 @@ quanto è uscito dalla cassa. E `quotaCapitalePct: 33` non dice "33% di cosa".
 - Al massimo un'operazione per mercato e per candela. Con candele orarie non toglie niente: il valutatore decide una
   volta per candela.
 - Il valutatore resta com'è; `src/types.ts` e `src/costi.ts` restano come sono.
-- **Fuori dal perimetro del 3.1:** il capitale iniziale in `src/config.ts` (punto 7) va aggiunto con il consenso
-  dell'autore. Perdita massima giornaliera e numero massimo di posizioni restano al ciclo (ADR-0015): il portafoglio
-  garantisce solo una posizione per mercato e cassa mai negativa.
+- `src/config.ts` guadagna una sola voce, `portafoglio.capitaleIniziale` (punto 7).
+- Perdita massima giornaliera e numero massimo di posizioni restano al ciclo (ADR-0015): il portafoglio garantisce solo
+  una posizione per mercato e cassa mai negativa.
 - Resta aperto: l'importo minimo di un ordine su Bybit spot (sotto il quale un'apertura andrebbe rifiutata) non serve
   nel simulato e si decide nella Fase 9.

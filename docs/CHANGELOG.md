@@ -9,6 +9,12 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-18 — Task 3.3: tre benchmark buy and hold
+
+- `src/benchmark.ts`: curve soloETH, soloBTC e unTerzo (BTC/ETH/SOL); costi d'ingresso una sola volta tramite `costi.ts`; punto di partenza fisso passato da chi chiama.
+- Dati mancanti: benchmark `null` o punto assente, nessun valore inventato.
+- `test/benchmark.test.ts`: 10 test; suite intera a 152 test.
+
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 
 - `docs/DESIGN_DOC.md`: nuove righe 3.0c, 3.0d e 3.5 nel §5.1 (nessuna spuntata); ADR-0020…0023 prenotati nel §6.

@@ -308,3 +308,105 @@ describe("caricaStrategia", () => {
     expect(caricaStrategia(p).uscita.stopPct).toBe(8);
   });
 });
+
+// Rompilo (task 3.0d): guasti realistici nella lettura del file. Un test rosso si corregge nel codice, mai qui.
+describe("rompilo: lettura del file della strategia", () => {
+  const scrivi = (contenuto: string) => {
+    const p = join(tmp(), "s.json");
+    writeFileSync(p, contenuto);
+    return p;
+  };
+
+  test("file scritto a metà o vuoto → JSON non valido, con il percorso", () => {
+    const intero = JSON.stringify(filtro());
+    for (const testo of [intero.slice(0, intero.length / 2), "", "   \n"]) {
+      const p = scrivi(testo);
+      const msg = errore(() => caricaStrategia(p));
+      expect(msg).toContain(p);
+      expect(msg).toContain("JSON non valido");
+    }
+  });
+
+  test("varianti miste: il tipo dice una cosa, i campi un'altra → errore sul campo che manca", () => {
+    const sopraConRsi = { ...valida(), ingresso: { ...valida().ingresso, tipo: "sopraEma" } };
+    expect(errore(() => parseStrategia(sopraConRsi))).toContain("ingresso.emaPeriodo");
+    const rsiConEma = { ...filtro(), ingresso: { ...filtro().ingresso, tipo: "rsiIncrocio" } };
+    expect(errore(() => parseStrategia(rsiConEma))).toContain("ingresso.rsi");
+    const maiuscolo = { ...filtro(), ingresso: { ...filtro().ingresso, tipo: "SopraEma" } };
+    expect(errore(() => parseStrategia(maiuscolo))).toContain('"SopraEma"');
+  });
+
+  test("null dove non è ammesso → errore che nomina il campo", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso = null), "ingresso"],
+      [(c) => (c.ingresso.tipo = null), "ingresso.tipo"],
+      [(c) => (c.ingresso.emaPeriodo = null), "ingresso.emaPeriodo"],
+      [(c) => (c.ingresso.marginePct = null), "ingresso.marginePct"],
+      [(c) => (c.ingresso.regimeBtc.mediaPeriodo = null), "ingresso.regimeBtc.mediaPeriodo"],
+      [(c) => (c.uscita.stopPct = null), "uscita.stopPct"],
+      [(c) => (c.uscita.sottoEma.marginePct = null), "uscita.sottoEma.marginePct"],
+      [(c) => (c.rischio = null), "rischio"],
+      [(c) => (c.costi.slippagePct = null), "costi.slippagePct"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = filtro() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+  });
+
+  test("tipo sbagliato nei campi nuovi (array, booleano, stringa) → errore", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso.regimeBtc = [4800, 8760]), "ingresso.regimeBtc"],
+      [(c) => (c.uscita.sottoEma = true), "uscita.sottoEma"],
+      [(c) => (c.ingresso.marginePct = "2"), "ingresso.marginePct"],
+      [(c) => (c.ingresso.emaPeriodo = true), "ingresso.emaPeriodo"],
+      [(c) => (c.uscita.presaProfittoPct = "null"), "uscita.presaProfittoPct"],
+      [(c) => (c.uscita.maxCandele = false), "uscita.maxCandele"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = filtro() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+  });
+
+  test("oggetto vuoto non vale null: regimeBtc {} → errore sui suoi campi", () => {
+    const c = filtro() as Record<string, any>;
+    c.ingresso.regimeBtc = {};
+    expect(errore(() => parseStrategia(c))).toContain("ingresso.regimeBtc.mediaPeriodo");
+    c.ingresso.regimeBtc = { mediaPeriodo: 4800, variazionePeriodo: 8760 };
+    c.uscita.sottoEma = {};
+    expect(errore(() => parseStrategia(c))).toContain("uscita.sottoEma.periodo");
+  });
+
+  test("numeri assurdi da errore di battitura: uno zero in più nel regime, periodo zero", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso.regimeBtc.variazionePeriodo = 87_600), "ingresso.regimeBtc.variazionePeriodo"],
+      [(c) => (c.ingresso.emaPeriodo = 0), "ingresso.emaPeriodo"],
+      [(c) => (c.uscita.sottoEma.periodo = -720), "uscita.sottoEma.periodo"],
+      [(c) => (c.uscita.stopPct = 150), "uscita.stopPct"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = filtro() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+  });
+
+  test("una chiave __proto__ nel file non fornisce i campi che mancano", () => {
+    const c = filtro() as Record<string, any>;
+    delete c.uscita.presaProfittoPct;
+    delete c.uscita.stopPct;
+    const testo = JSON.stringify(c).replace('"uscita":{', '"uscita":{"__proto__":{"stopPct":6,"presaProfittoPct":null},');
+    const p = scrivi(testo);
+    expect(errore(() => caricaStrategia(p))).toContain("uscita.stopPct");
+  });
+
+  test("un campo annullabile ereditato dal prototipo non conta come scritto", () => {
+    const c = filtro() as Record<string, any>;
+    const { presaProfittoPct: _, ...resto } = c.uscita;
+    c.uscita = Object.assign(Object.create({ presaProfittoPct: null }), resto);
+    expect(errore(() => parseStrategia(c))).toContain("uscita.presaProfittoPct");
+  });
+});

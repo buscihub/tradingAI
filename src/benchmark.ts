@@ -13,7 +13,12 @@ import type { Candle, Costi, Curva, NomeBenchmark } from "./types.ts";
 //   la strategia peggiore di quanto è.
 // - Dati mancanti: niente riporto del vecchio prezzo e niente interpolazione. Un punto della curva esiste solo se
 //   ogni coin del benchmark ha la sua chiusura a quell'istante; se manca il prezzo di partenza di una coin, quel
-//   benchmark è `null`.
+//   benchmark è `null`. Per lo stesso motivo le tre curve possono avere lunghezze diverse (un buco in una coin di
+//   unTerzo toglie punti solo a unTerzo): chi le confronta le deve unire per `time`, mai per indice.
+// - Input incoerenti: capitale o `time` di partenza non finiti, o capitale <= 0 → errore. Prezzo di partenza non
+//   valido (0, negativo, NaN) → benchmark `null`. Candela con close non finito dopo la partenza → scartata. Due
+//   candele con lo stesso `time` nella stessa coin → errore: scegliere quale vale dipenderebbe dall'ordine e
+//   falserebbe il valore in silenzio.
 
 // Prezzo di ingresso fisso per coin (chiusura al momento di partenza) e istante di partenza, secondi UTC.
 export interface PuntoPartenza {
@@ -66,6 +71,7 @@ function curvaBuyAndHold(
     for (const c of candele[coin] ?? []) {
       if (c.time <= partenza.time || !Number.isFinite(c.close)) continue;
       const riga = perTempo.get(c.time) ?? {};
+      if (riga[coin] !== undefined) throw new Error(`benchmark: due candele di ${coin} con lo stesso time ${c.time}`);
       riga[coin] = c.close;
       perTempo.set(c.time, riga);
     }
@@ -87,9 +93,11 @@ export function calcolaBenchmark(
   if (!Number.isFinite(capitaleIniziale) || capitaleIniziale <= 0) {
     throw new Error(`benchmark: capitale iniziale non valido: ${capitaleIniziale}`);
   }
-  return {
-    soloETH: curvaBuyAndHold(COMPOSIZIONE.soloETH, candele, partenza, capitaleIniziale, costi),
-    soloBTC: curvaBuyAndHold(COMPOSIZIONE.soloBTC, candele, partenza, capitaleIniziale, costi),
-    unTerzo: curvaBuyAndHold(COMPOSIZIONE.unTerzo, candele, partenza, capitaleIniziale, costi),
-  };
+  if (!Number.isFinite(partenza.time)) throw new Error(`benchmark: time di partenza non valido: ${partenza.time}`);
+  // I prezzi di partenza invalidi non danno errore: curvaBuyAndHold restituisce null per quel benchmark.
+  const risultato = {} as Record<NomeBenchmark, Curva | null>;
+  for (const nome of NOMI_BENCHMARK) {
+    risultato[nome] = curvaBuyAndHold(COMPOSIZIONE[nome], candele, partenza, capitaleIniziale, costi);
+  }
+  return risultato;
 }

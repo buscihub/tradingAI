@@ -46,6 +46,8 @@ describe("benchmark buy and hold", () => {
     const senza = calcolaBenchmark(mercato(), partenza, 120, senzaCosti).soloBTC!;
     const rapporto0 = con[0]!.valore / senza[0]!.valore;
     expect(con[1]!.valore / senza[1]!.valore).toBeCloseTo(rapporto0, 12);
+    // Valore assoluto: 120 / 1,0025 / 1,001 spesi in BTC, poi +10%.
+    expect(con[1]!.valore).toBeCloseTo((120 / 1.0025 / 1.001) * 1.1, 9);
   });
 
   test("la partenza non si sposta aggiungendo candele", () => {
@@ -95,5 +97,46 @@ describe("benchmark buy and hold", () => {
 
   test("capitale non valido: errore", () => {
     expect(() => calcolaBenchmark(mercato(), partenza, 0, costi)).toThrow();
+  });
+
+  test("buco a metà serie per una sola coin: unTerzo perde quel punto, le altre curve no (lunghezze diverse, unione per time)", () => {
+    const m = mercato();
+    m.BTC = [cand(T0, 100), cand(T0 + 12 * H, 105), cand(T0 + 24 * H, 110)];
+    m.ETH = [cand(T0, 50), cand(T0 + 12 * H, 45), cand(T0 + 24 * H, 40)];
+    m.SOL = [cand(T0, 10), cand(T0 + 24 * H, 20)]; // manca a metà
+    const b = calcolaBenchmark(m, partenza, 120, senzaCosti);
+    expect(b.soloBTC!.map((p) => p.time)).toEqual([T0, T0 + 12 * H, T0 + 24 * H]);
+    expect(b.unTerzo!.map((p) => p.time)).toEqual([T0, T0 + 24 * H]);
+  });
+
+  test("prezzo di partenza 0, negativo o NaN: quel benchmark è null", () => {
+    for (const cattivo of [0, -5, NaN]) {
+      const b = calcolaBenchmark(mercato(), { time: T0, prezzi: { BTC: 100, ETH: cattivo, SOL: 10 } }, 120, costi);
+      expect(b.soloETH).toBeNull();
+      expect(b.unTerzo).toBeNull();
+      expect(b.soloBTC).not.toBeNull();
+    }
+  });
+
+  test("candela con close NaN dopo la partenza: scartata, niente NaN nella curva", () => {
+    const m = mercato();
+    m.BTC!.push(cand(T0 + 48 * H, NaN));
+    const c = calcolaBenchmark(m, partenza, 120, costi).soloBTC!;
+    expect(c.length).toBe(2);
+    expect(c.every((p) => Number.isFinite(p.valore))).toBe(true);
+  });
+
+  test("due candele con lo stesso time nella stessa coin: errore, in qualsiasi ordine", () => {
+    const m = mercato();
+    m.BTC!.push(cand(T0 + 24 * H, 999));
+    expect(() => calcolaBenchmark(m, partenza, 120, costi)).toThrow(/stesso time/);
+    m.BTC!.reverse();
+    expect(() => calcolaBenchmark(m, partenza, 120, costi)).toThrow(/stesso time/);
+  });
+
+  test("capitale NaN o negativo: errore; time di partenza non finito: errore", () => {
+    expect(() => calcolaBenchmark(mercato(), partenza, NaN, costi)).toThrow();
+    expect(() => calcolaBenchmark(mercato(), partenza, -1, costi)).toThrow();
+    expect(() => calcolaBenchmark(mercato(), { ...partenza, time: NaN }, 120, costi)).toThrow();
   });
 });

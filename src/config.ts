@@ -55,6 +55,8 @@ export const config = {
   // Cambiarlo qui non tocca un portafoglio già esistente.
   portafoglio: {
     capitaleIniziale: 120, // USDC
+    // Valore minimo di un ordine (controvalore, USDC): sotto, l'apertura si rifiuta. Da verificare sul conto Bybit EU.
+    importoMinimo: 5,
   },
 
   // I numeri della strategia non stanno qui: sono in questo file, riletto a ogni giro (ADR-0015).

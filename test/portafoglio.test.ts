@@ -25,6 +25,7 @@ import type { Segnale } from "../src/valutatore.ts";
 const regole: RegolePortafoglio = {
   rischio: { quotaCapitalePct: 33, maxPosizioni: 3, perditaMaxGiornalieraPct: 3 },
   costi: { commissionePct: 0.25, slippagePct: 0.1 },
+  importoMinimo: 5,
 };
 const T = Date.UTC(2026, 10, 18, 14, 0) / 1000; // 2026-11-18 14:00 UTC, in secondi
 const ORA = 3600;
@@ -246,6 +247,42 @@ describe("ripetizioni e rifiuti", () => {
     expect(r.esito).toBe("rifiutata");
     expect(r.motivo).toContain("nessuna posizione aperta su BTCUSDC");
   });
+
+  test("chiusura, riapertura, poi la chiusura vecchia ripetuta → già eseguita, la posizione nuova resta aperta", () => {
+    const a = aperto(nuovoPortafoglio(120), "BTCUSDC", 100);
+    const c = chiudi(a.stato, vendi("BTCUSDC", 110), T + ORA, regole);
+    const b = aperto(c.stato, "BTCUSDC", 105, T + 2 * ORA);
+    const r = chiudi(b.stato, vendi("BTCUSDC", 110), T + ORA, regole);
+    expect(r.esito).toBe("già eseguita");
+    expect(r.stato).toBe(b.stato);
+    expect(r.stato.posizioni.BTCUSDC.id).toBe("2026-11-18-1600-BTCUSDC-buy");
+  });
+
+  test("posizioni aperte già al massimo (rischio.maxPosizioni) → rifiutata", () => {
+    const due: RegolePortafoglio = { ...regole, rischio: { ...regole.rischio, maxPosizioni: 2 } };
+    let s = apri(nuovoPortafoglio(120), compra("BTCUSDC", 100), T, {}, due).stato;
+    s = apri(s, compra("ETHUSDC", 2000), T, { BTCUSDC: 100 }, due).stato;
+    expect(Object.keys(s.posizioni)).toEqual(["BTCUSDC", "ETHUSDC"]);
+    const r = apri(s, compra("SOLUSDC", 150), T, { BTCUSDC: 100, ETHUSDC: 2000 }, due);
+    expect(r.esito).toBe("rifiutata");
+    expect(r.motivo).toContain("già 2 posizioni aperte, il massimo è 2");
+    expect(r.stato).toBe(s);
+    // Con il limite di config/strategia.json (3) la terza entra.
+    expect(apri(s, compra("SOLUSDC", 150), T, { BTCUSDC: 100, ETHUSDC: 2000 }, regole).esito).toBe("eseguita");
+  });
+
+  test("ordine sotto l'importo minimo (config.portafoglio.importoMinimo) → rifiutata", () => {
+    expect(config.portafoglio.importoMinimo).toBe(5);
+    // 33% di 12 USDC = 3,96 USDC, sotto i 5.
+    const r = apri(nuovoPortafoglio(12), compra("BTCUSDC", 100), T, {}, regole);
+    expect(r.esito).toBe("rifiutata");
+    expect(r.motivo).toContain("sotto l'importo minimo di 5 USDC");
+    expect(r.stato.cassa).toBe(12);
+    // Il minimo vale sul controvalore: con 16 USDC la quota è 5,28, il controvalore 5,267 → entra.
+    expect(apri(nuovoPortafoglio(16), compra("BTCUSDC", 100), T, {}, regole).esito).toBe("eseguita");
+    // Con 15,15 USDC la quota è 4,9995: già sotto 5, e il controvalore (4,987) ancora di più → no.
+    expect(apri(nuovoPortafoglio(15.15), compra("BTCUSDC", 100), T, {}, regole).esito).toBe("rifiutata");
+  });
 });
 
 describe("errori di chi chiama", () => {
@@ -265,9 +302,18 @@ describe("errori di chi chiama", () => {
     const a = aperto(s, "BTCUSDC", 100);
     expect(() => chiudi(a.stato, vendi("BTCUSDC", 100), T - ORA, regole)).toThrow(/prima dell'ingresso/);
   });
-  test("costi impossibili → errore da costi.ts", () => {
+  test("costi impossibili → ErrorePortafoglio con il messaggio di costi.ts, in apertura e in chiusura", () => {
     const rotte: RegolePortafoglio = { ...regole, costi: { commissionePct: -1, slippagePct: 0.1 } };
-    expect(() => apri(s, compra("BTCUSDC", 100), T, {}, rotte)).toThrow(/commissionePct/);
+    expect(() => apri(s, compra("BTCUSDC", 100), T, {}, rotte)).toThrow(ErrorePortafoglio);
+    expect(() => apri(s, compra("BTCUSDC", 100), T, {}, rotte)).toThrow(/apri 2026-11-18-1400-BTCUSDC-buy: .*commissionePct/);
+    const a = aperto(s, "BTCUSDC", 100);
+    expect(() => chiudi(a.stato, vendi("BTCUSDC", 100), T, rotte)).toThrow(ErrorePortafoglio);
+    expect(() => chiudi(a.stato, vendi("BTCUSDC", 100), T, rotte)).toThrow(/chiudi .*commissionePct/);
+  });
+  test("importo minimo non valido", () => {
+    for (const m of [-1, NaN]) {
+      expect(() => apri(s, compra("BTCUSDC", 100), T, {}, { ...regole, importoMinimo: m })).toThrow(/importo minimo/);
+    }
   });
 });
 
@@ -344,8 +390,25 @@ describe("rompilo: file del portafoglio", () => {
   });
 
   test("file corrotto con JSON valido: ogni numero impossibile → errore, file intatto", () => {
-    const base = aperto(nuovoPortafoglio(120), "BTCUSDC", 100).stato;
+    // Uno stato con una posizione aperta e un'operazione chiusa, così i guasti toccano tutte e due le parti.
+    let s0 = aperto(nuovoPortafoglio(120), "ETHUSDC", 2000).stato;
+    s0 = chiudi(s0, vendi("ETHUSDC", 2100), T + 3 * ORA, regole).stato;
+    const base = aperto(s0, "BTCUSDC", 100).stato;
     const guasti: [string, (s: any) => void][] = [
+      // operazioni
+      ["operazioni[0]: mercato", (s) => { s.operazioni[0].mercato = "eth/usdc"; }],
+      ["operazioni[0]: mercato", (s) => { s.operazioni[0].mercato = ""; }],
+      ["prima di tempoIngresso", (s) => { s.operazioni[0].tempoUscita = T - ORA; s.operazioni[0].durataSecondi = -ORA; }],
+      ["durataSecondi 60, attesa 10800", (s) => { s.operazioni[0].durataSecondi = 60; }],
+      ["operazioni[0]: tempoUscita", (s) => { s.operazioni[0].tempoUscita = (T + 3 * ORA) * 1000; }],
+      ["operazioni[0]: risultato", (s) => { s.operazioni[0].risultato = null; }],
+      ["operazioni[0]: commissioni", (s) => { s.operazioni[0].commissioni = -0.1; }],
+      // posizioni
+      ["idSegnale", (s) => { s.posizioni.BTCUSDC.idSegnale = "altro"; }],
+      ["chiave non valida come mercato", (s) => {
+        s.posizioni.btcusdc = { ...s.posizioni.BTCUSDC, mercato: "btcusdc" };
+        delete s.posizioni.BTCUSDC;
+      }],
       ["versione", (s) => { s.versione = 2; }],
       ["cassa", (s) => { s.cassa = -1; }],
       ["cassa", (s) => { s.cassa = null; }], // un NaN finito nel JSON diventa null
@@ -355,6 +418,7 @@ describe("rompilo: file del portafoglio", () => {
       ["id ripetuto", (s) => { s.operazioni.push({ ...statoGrande(1).operazioni[0], id: s.posizioni.BTCUSDC.id }); }],
       ["operazioni", (s) => { s.operazioni = {}; }],
     ];
+    expect(validaStato(structuredClone(base))).toEqual(base); // senza guasti è valido
     for (const [atteso, rompi] of guasti) {
       const d = dir();
       const s: any = structuredClone(base);
@@ -376,6 +440,21 @@ describe("rompilo: file del portafoglio", () => {
     const s = aperto(nuovoPortafoglio(120), "BTCUSDC", 100).stato;
     scriviPortafoglio(d, s);
     expect(leggiPortafoglio(d, 120)).toEqual({ stato: s, nuovo: false });
+  });
+
+  test("dopo una scrittura riuscita i .tmp orfani del portafoglio spariscono; quelli di un processo vivo e gli altri file restano", async () => {
+    const d = dir();
+    const morto = Bun.spawn(["bun", "-e", ""]);
+    await morto.exited;
+    const orfano = `${portafoglioPath(d)}.tmp-${morto.pid}`;
+    const vivo = `${portafoglioPath(d)}.tmp-${process.ppid}`; // il processo che ha lanciato i test è vivo
+    const altri = [join(d, "baton.json.tmp-123"), `${portafoglioPath(d)}.tmp-nonunpid`];
+    for (const f of [orfano, vivo, ...altri]) writeFileSync(f, "{");
+    scriviPortafoglio(d, nuovoPortafoglio(120));
+    expect(existsSync(orfano)).toBe(false);
+    expect(existsSync(vivo)).toBe(true);
+    for (const f of altri) expect(existsSync(f)).toBe(true);
+    expect(leggiPortafoglio(d, 120).nuovo).toBe(false);
   });
 
   test("stato con un numero impossibile in memoria → non si scrive, il file precedente resta", () => {
@@ -435,7 +514,12 @@ describe("rompilo: file del portafoglio", () => {
         for (;;) P.scriviPortafoglio(${JSON.stringify(d)}, { ...grande, cassa: 2 + (i++ % 100) });
       `);
       // Aspetta la prima scrittura completa del figlio, poi lo uccide in un momento qualsiasi.
-      while (leggiPortafoglio(d, 120).stato.operazioni.length === 10) await Bun.sleep(5);
+      // Se il figlio muore da solo (errore di import, di sintassi) si esce subito e il test fallisce con il suo stderr,
+      // invece di girare a vuoto fino al timeout.
+      while (p.exitCode === null && leggiPortafoglio(d, 120).stato.operazioni.length === 10) await Bun.sleep(5);
+      if (p.exitCode !== null) {
+        throw new Error(`il figlio è uscito da solo (codice ${p.exitCode}): ${await new Response(p.stderr).text()}`);
+      }
       await Bun.sleep(20 + giro * 37);
       p.kill("SIGKILL");
       await p.exited;

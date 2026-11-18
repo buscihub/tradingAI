@@ -33,6 +33,15 @@ describe("capitale e variazione", () => {
     expect(m.variazionePct([])).toBeNull();
     expect(m.variazionePct(curva(120))).toBeNull();
   });
+  test("punti non finiti: null, mai NaN", () => {
+    expect(m.capitaleAttuale(curva(120, NaN))).toBeNull();
+    expect(m.capitaleAttuale(curva(120, Infinity))).toBeNull();
+    expect(m.variazionePct(curva(120, NaN, 130))).toBeNull();
+    expect(m.variazionePct(curva(120, Infinity))).toBeNull();
+  });
+  test("variazione con valori non tondi", () => {
+    expect(m.variazionePct(curva(119.37, 124.81))).toBeCloseTo((124.81 / 119.37 - 1) * 100, 10);
+  });
   test("valore iniziale zero: null, non infinito", () => {
     expect(m.variazionePct(curva(0, 10))).toBeNull();
   });
@@ -83,6 +92,11 @@ describe("operazioni", () => {
     expect(m.risultatoMedioPerdenti([op({ risultato: 3 })])).toBeNull();
     expect(m.risultatoMedioVincenti([op({ risultato: -3 })])).toBeNull();
   });
+  test("miglior e peggior operazione su un array enorme (niente overflow dello stack)", () => {
+    const tante = Array.from({ length: 300_000 }, (_, i) => op({ risultato: 1, risultatoPct: i - 1000 }));
+    expect(m.miglioreOperazionePct(tante)).toBe(298_999);
+    expect(m.peggioreOperazionePct(tante)).toBe(-1000);
+  });
   test("commissioni totali e durata media", () => {
     expect(m.commissioniTotali(ops)).toBeCloseTo(5, 10);
     expect(m.durataMediaSecondi(ops)).toBe(3 * H);
@@ -109,6 +123,22 @@ describe("drawdown massimo", () => {
   test("un solo punto: 0", () => {
     expect(m.drawdownMassimoPct(curva(100))).toBe(0);
   });
+  test("curva piatta: 0", () => {
+    expect(m.drawdownMassimoPct(curva(100, 100, 100))).toBe(0);
+  });
+  test("picco a zero o negativo: niente divisione, drawdown 0", () => {
+    expect(m.drawdownMassimoPct(curva(0, 0, 0))).toBe(0);
+    expect(m.drawdownMassimoPct(curva(-5, -10, -2))).toBe(0);
+  });
+  test("valori non tondi", () => {
+    // picco 123,45 → minimo 98,76: (1 - 98,76/123,45) * 100
+    expect(m.drawdownMassimoPct(curva(100.1, 123.45, 110.3, 98.76, 120))).toBeCloseTo(20, 1);
+    expect(m.drawdownMassimoPct(curva(100.1, 123.45, 110.3, 98.76, 120))).toBeCloseTo((1 - 98.76 / 123.45) * 100, 10);
+  });
+  test("punti non finiti: null, mai NaN", () => {
+    expect(m.drawdownMassimoPct(curva(100, NaN, 90))).toBeNull();
+    expect(m.drawdownMassimoPct(curva(100, Infinity, 90))).toBeNull();
+  });
 });
 
 describe("tempo con una posizione aperta", () => {
@@ -132,5 +162,31 @@ describe("tempo con una posizione aperta", () => {
   });
   test("finestra nulla: null", () => {
     expect(m.tempoInPosizionePct([op({ risultato: 1 })], curva(1))).toBeNull();
+  });
+  test("curva vuota con operazioni: null", () => {
+    expect(m.tempoInPosizionePct([op({ risultato: 1 })], [])).toBeNull();
+  });
+  test("due punti con lo stesso time: finestra nulla, null", () => {
+    const stessa: Curva = [{ time: H, valore: 1 }, { time: H, valore: 2 }];
+    expect(m.tempoInPosizionePct([op({ risultato: 1 })], stessa)).toBeNull();
+  });
+  test("operazione tutta fuori finestra: 0", () => {
+    expect(m.tempoInPosizionePct([op({ risultato: 1, tempoIngresso: 10 * H, tempoUscita: 12 * H })], c)).toBe(0);
+  });
+  test("operazione contenuta in un'altra: conta una volta sola", () => {
+    const o = [
+      op({ risultato: 1, tempoIngresso: 0, tempoUscita: 3 * H }),
+      op({ risultato: 1, tempoIngresso: H, tempoUscita: 2 * H }),
+    ];
+    expect(m.tempoInPosizionePct(o, c)).toBe(75);
+  });
+  test("tempoUscita prima di tempoIngresso: dato incoerente, ignorata", () => {
+    expect(m.tempoInPosizionePct([op({ risultato: 1, tempoIngresso: 3 * H, tempoUscita: H })], c)).toBe(0);
+  });
+  test("frazione non tonda", () => {
+    expect(m.tempoInPosizionePct([op({ risultato: 1, tempoIngresso: 0, tempoUscita: H })], curva(1, 1, 1)))
+      .toBeCloseTo(50, 10);
+    expect(m.tempoInPosizionePct([op({ risultato: 1, tempoIngresso: 0, tempoUscita: H })], c.slice(0, 4)))
+      .toBeCloseTo(100 / 3, 10);
   });
 });

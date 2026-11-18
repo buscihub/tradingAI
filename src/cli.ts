@@ -50,7 +50,7 @@ async function buildDeps(): Promise<Deps> {
 // Task 3.0 (Q9): quante volte la strategia di partenza dà "compra" su tutto lo storico. Solo misura.
 // Senza --fake scarica dagli endpoint pubblici di Bybit EU (nessuna chiave); --riusa rilegge lo storico già scaricato.
 async function misuraQ9() {
-  const strategia = caricaStrategia(join(ROOT, "config", "strategia.json"));
+  const strategia = caricaStrategia(join(ROOT, "config", "strategia-partenza.json"));
   const dir = storicoDir(stateDir);
   const H = 3600;
   let errori = 0;

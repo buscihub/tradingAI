@@ -1,13 +1,15 @@
 {
   "ingresso": {
-    "rsi": { "periodo": 14, "sotto": 32 },
-    "medie": { "tipo": "ema", "breve": 9, "lunga": 21 },
-    "volume": { "periodo": 6, "minimoRapporto": 1.25 }
+    "tipo": "sopraEma",
+    "emaPeriodo": 720,
+    "marginePct": 2,
+    "regimeBtc": { "mediaPeriodo": 4800, "variazionePeriodo": 8760 }
   },
   "uscita": {
-    "presaProfittoPct": 8,
-    "stopPct": 6,
-    "maxCandele": 48
+    "stopPct": 15,
+    "presaProfittoPct": null,
+    "maxCandele": null,
+    "sottoEma": { "periodo": 720, "marginePct": 2 }
   },
   "rischio": {
     "quotaCapitalePct": 33,

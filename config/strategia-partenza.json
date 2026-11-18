@@ -1,0 +1,24 @@
+{
+  "ingresso": {
+    "tipo": "rsiIncrocio",
+    "rsi": { "periodo": 14, "sotto": 32 },
+    "medie": { "tipo": "ema", "breve": 9, "lunga": 21 },
+    "volume": { "periodo": 6, "minimoRapporto": 1.25 },
+    "regimeBtc": null
+  },
+  "uscita": {
+    "stopPct": 6,
+    "presaProfittoPct": 8,
+    "maxCandele": 48,
+    "sottoEma": null
+  },
+  "rischio": {
+    "quotaCapitalePct": 33,
+    "maxPosizioni": 3,
+    "perditaMaxGiornalieraPct": 3
+  },
+  "costi": {
+    "commissionePct": 0.25,
+    "slippagePct": 0.1
+  }
+}

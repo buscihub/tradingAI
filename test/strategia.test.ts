@@ -8,11 +8,18 @@ import { caricaStrategia, ErroreStrategia, parseStrategia } from "../src/strateg
 // Una configurazione valida costruita a mano: i test non dipendono dai valori del file vero.
 const valida = () => ({
   ingresso: {
+    tipo: "rsiIncrocio",
     rsi: { periodo: 14, sotto: 32 },
     medie: { tipo: "ema", breve: 9, lunga: 21 },
     volume: { periodo: 6, minimoRapporto: 1.25 },
+    regimeBtc: null as null | { mediaPeriodo: number; variazionePeriodo: number },
   },
-  uscita: { presaProfittoPct: 8, stopPct: 6, maxCandele: 48 },
+  uscita: {
+    presaProfittoPct: 8 as number | null,
+    stopPct: 6,
+    maxCandele: 48 as number | null,
+    sottoEma: null as null | { periodo: number; marginePct: number },
+  },
   rischio: { quotaCapitalePct: 33, maxPosizioni: 3, perditaMaxGiornalieraPct: 3 },
   costi: { commissionePct: 0.25, slippagePct: 0.1 },
 });
@@ -157,9 +164,108 @@ describe("parseStrategia", () => {
   });
 });
 
+// Il filtro di regime di ADR-0019, nella forma di ADR-0021.
+const filtro = () => ({
+  ingresso: {
+    tipo: "sopraEma",
+    emaPeriodo: 720,
+    marginePct: 2,
+    regimeBtc: { mediaPeriodo: 4800, variazionePeriodo: 8760 } as null | { mediaPeriodo: number; variazionePeriodo: number },
+  },
+  uscita: {
+    stopPct: 15,
+    presaProfittoPct: null as number | null,
+    maxCandele: null as number | null,
+    sottoEma: { periodo: 720, marginePct: 2 } as null | { periodo: number; marginePct: number },
+  },
+  rischio: { quotaCapitalePct: 33, maxPosizioni: 3, perditaMaxGiornalieraPct: 3 },
+  costi: { commissionePct: 0.25, slippagePct: 0.1 },
+});
+
+describe("parseStrategia: varianti e campi annullabili (ADR-0021)", () => {
+  test("il filtro di regime passa identico", () => {
+    expect(parseStrategia(filtro())).toEqual(filtro() as never);
+  });
+
+  test("tipo dell'ingresso assente o sconosciuto → errore, mai un default", () => {
+    const c = valida() as Record<string, any>;
+    delete c.ingresso.tipo;
+    expect(errore(() => parseStrategia(c))).toContain("ingresso.tipo");
+    c.ingresso.tipo = "rsi";
+    expect(errore(() => parseStrategia(c))).toContain('"rsi"');
+  });
+
+  test("uscite annullabili: null le spegne, un campo assente è un errore", () => {
+    for (const campo of ["presaProfittoPct", "maxCandele", "sottoEma"]) {
+      const c = valida() as Record<string, any>;
+      delete c.uscita[campo];
+      expect(errore(() => parseStrategia(c))).toContain(`uscita.${campo}`);
+    }
+    const c = valida() as Record<string, any>;
+    delete c.ingresso.regimeBtc;
+    expect(errore(() => parseStrategia(c))).toContain("ingresso.regimeBtc");
+  });
+
+  test("lo stop non si spegne: null → errore", () => {
+    const c = filtro() as Record<string, any>;
+    c.uscita.stopPct = null;
+    expect(errore(() => parseStrategia(c))).toContain("uscita.stopPct");
+  });
+
+  test("campi del filtro fuori intervallo o del tipo sbagliato", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso.emaPeriodo = 1), "ingresso.emaPeriodo"],
+      [(c) => (c.ingresso.emaPeriodo = 720.5), "ingresso.emaPeriodo"],
+      [(c) => (c.ingresso.marginePct = -1), "ingresso.marginePct"],
+      [(c) => (c.ingresso.marginePct = 51), "ingresso.marginePct"],
+      [(c) => (c.ingresso.regimeBtc.mediaPeriodo = 48_000), "ingresso.regimeBtc.mediaPeriodo"],
+      [(c) => (c.ingresso.regimeBtc.variazionePeriodo = 0), "ingresso.regimeBtc.variazionePeriodo"],
+      [(c) => (c.ingresso.regimeBtc = 4800), "ingresso.regimeBtc"],
+      [(c) => (c.uscita.sottoEma.periodo = "720"), "uscita.sottoEma.periodo"],
+      [(c) => (c.uscita.sottoEma.marginePct = 60), "uscita.sottoEma.marginePct"],
+      [(c) => (c.uscita.sottoEma = 2), "uscita.sottoEma"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = filtro() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+  });
+
+  test("i periodi lunghi del regime passano fino a 20.000 candele", () => {
+    const c = filtro();
+    c.ingresso.regimeBtc = { mediaPeriodo: 20_000, variazionePeriodo: 20_000 };
+    expect(() => parseStrategia(c)).not.toThrow();
+  });
+
+  test("i campi dell'altra variante si ignorano", () => {
+    const c = { ...filtro(), ingresso: { ...filtro().ingresso, rsi: { periodo: 14, sotto: 32 } } };
+    expect(parseStrategia(c)).toEqual(filtro() as never);
+  });
+
+  test("la strategia di partenza può avere il regime e l'uscita sotto la EMA", () => {
+    const c = valida();
+    c.ingresso.regimeBtc = { mediaPeriodo: 4800, variazionePeriodo: 8760 };
+    c.uscita.sottoEma = { periodo: 720, marginePct: 2 };
+    expect(parseStrategia(c)).toEqual(c as never);
+  });
+});
+
 describe("caricaStrategia", () => {
   test("il file del progetto è valido", () => {
     expect(() => caricaStrategia(config.strategiaFile)).not.toThrow();
+  });
+
+  test("anche il file della strategia di partenza (misura di Q9) è valido, con i numeri di sempre", () => {
+    const s = caricaStrategia(join(import.meta.dir, "..", "config", "strategia-partenza.json"));
+    expect(s.ingresso).toEqual({
+      tipo: "rsiIncrocio",
+      rsi: { periodo: 14, sotto: 32 },
+      medie: { tipo: "ema", breve: 9, lunga: 21 },
+      volume: { periodo: 6, minimoRapporto: 1.25 },
+      regimeBtc: null,
+    });
+    expect(s.uscita).toEqual({ stopPct: 6, presaProfittoPct: 8, maxCandele: 48, sottoEma: null });
   });
 
   test("il percorso del file del progetto non dipende dalla cartella di partenza", () => {

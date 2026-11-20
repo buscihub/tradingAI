@@ -75,12 +75,17 @@ con `regimeBtc: { mediaPeriodo; variazionePeriodo } | null`); `uscita` diventa
   Si validano solo i campi della variante scelta; quelli dell'altra variante, se presenti, si ignorano.
 - `uscita.stopPct` resta un numero obbligatorio (regola 8: lo stop non si spegne). Gli altri campi d'uscita e
   `ingresso.regimeBtc` devono esserci: un numero (o un oggetto) valido, oppure `null`.
-- **Limite dei periodi:** `periodoMax` passa da 500 a 20.000 candele. Il legame con `maxCandles` del mercato (500)
-  si rompe: il limite resta un controllo contro gli errori di battitura (un 87.600 al posto di 8.760), mentre che il
-  ciclo tenga abbastanza candele è compito di chi chiama (vedi Conseguenze).
-- Margini (`marginePct` in ingresso e in `sottoEma`) tra 0 e 50; `emaPeriodo` e `sottoEma.periodo` interi tra 2 e
-  `periodoMax`; `regimeBtc.mediaPeriodo` intero tra 2 e `periodoMax`, `regimeBtc.variazionePeriodo` intero tra 1 e
-  `periodoMax`. Lo stop resta tra 0,01 e 99.
+- **Due limiti per i periodi.** Gli indicatori della variante `rsiIncrocio` (RSI, medie, volume) restano entro 500
+  candele, come prima: un RSI a 1.400 è un errore di battitura. Il regime (`regimeBtc`), `emaPeriodo` e
+  `sottoEma.periodo` sono lunghi per costruzione e arrivano a 20.000 candele, un limite che ferma solo gli zeri in più
+  (87.600 al posto di 8.760). Che il ciclo tenga abbastanza candele è compito di chi chiama (vedi Conseguenze).
+- **Minimi in punti percentuali**, così un valore scritto come frazione è un errore di validazione: margini
+  (`marginePct` in ingresso e in `sottoEma`) tra 0,1 e 50 (0,02 per dire 2% si ferma); stop tra 1 e 99 (0,15 per dire
+  15% si ferma). `emaPeriodo` e `sottoEma.periodo` interi da 2, `regimeBtc.mediaPeriodo` intero da 2,
+  `regimeBtc.variazionePeriodo` intero da 1.
+- **Chiavi ripetute.** `caricaStrategia` controlla il testo del file prima di validarlo: una chiave ripetuta nello
+  stesso oggetto (`"stopPct": 6, … "stopPct": 60`, che `JSON.parse` risolverebbe tenendo l'ultima in silenzio) è un
+  errore che nomina la chiave. Il controllo è scritto a mano (regola 9); chiavi uguali in oggetti diversi vanno bene.
 - Nessun vincolo fra il periodo della EMA d'ingresso e quello dell'uscita: sono due campi indipendenti, così l'uscita
   sotto la EMA si può usare anche con la variante `rsiIncrocio`.
 
@@ -88,6 +93,10 @@ Le soglie, come in ADR-0016, si confrontano sul movimento in percentuale arroton
 `distanza = (chiusura / ema − 1) · 100`; entra se `distanza ≥ marginePct`, esce se `distanza ≤ −marginePct` ("almeno il
 2%" di ADR-0019; la ricerca usava `>` e `<`, differenza solo sul valore esatto della soglia). Ordine delle uscite:
 stop → presa di profitto → sotto la EMA → tempo, saltando quelle a `null`.
+
+L'ingresso `sopraEma` guarda un **livello**, non un incrocio: dopo uno stop, se la chiusura è ancora almeno il 2% sopra
+la EMA, la candela successiva rientra. È il comportamento della ricerca e di ADR-0019 (la regola d'ingresso è "chiusura
+sopra la EMA del margine"), non una svista; un periodo di attesa dopo lo stop sarebbe una regola nuova da provare.
 
 ### 2. Come `valuta` riceve le candele di BTC
 
@@ -107,7 +116,9 @@ export function valuta(
 
 - Il regime si calcola in una funzione pura esportata da `src/valutatore.ts`,
   `regimeBtc(candeleBtc, conf) → { regime: "rialzo" | "laterale" | "ribasso"; distanzaMediaPct; variazionePct } | null`,
-  con la regola di ADR-0018 (disuguaglianze strette; i pareggi sono "laterale"). La media a 4.800 si calcola solo
+  con la regola di ADR-0018 (disuguaglianze strette; i pareggi sono "laterale"). Il regime confronta i valori
+  arrotondati a 6 decimali, come le soglie del valutatore: una distanza dalla media sotto il milionesimo di punto vale
+  zero, quindi "laterale". La media a 4.800 si calcola solo
   sull'ultima finestra (`sma(ultime 4.800, 4.800)`), non con `smaSerie` sull'intera serie, che costerebbe n·4.800.
   La variazione è `chiusura[t] / chiusura[t − 8.760] − 1`: servono 8.761 candele, contate come candele e non come
   ore, come nella ricerca.
@@ -121,10 +132,13 @@ export function valuta(
 - Nel segnale il regime compare con le `Condizione` esistenti, senza cambiare il tipo: `btcDistanzaMediaPct` e
   `btcVariazionePct` informative (`soglia` e `ok` null), più `regimeBtc` decisiva con `valore` 1/0/−1
   (rialzo/laterale/ribasso), `soglia` −1, `ok = valore !== −1`. Il motivo lo scrive per esteso ("regime di BTC
-  laterale: 3,1% sopra la media a 4.800, −4,2% in 8.760 candele").
-- La EMA 720 della coin si calcola con `emaSerie` sulle candele ricevute: con meno di 720 candele l'ingresso dà null
-  (come oggi per un indicatore incalcolabile); in uscita la sola condizione `sottoEma` non scatta, mentre lo stop
-  continua a funzionare.
+  laterale: 3,1% sopra la media a 4.800, -4,2% in 8.760 candele"; "sulla media" quando la distanza stampata è zero).
+- La EMA 720 della coin si calcola con `emaSerie` sulle candele ricevute. Con meno di 720 candele l'ingresso dà null
+  (come per ogni indicatore incalcolabile). **In uscita, con una posizione aperta e `sottoEma` nel file, una EMA non
+  calcolabile è un errore**: un null terrebbe la posizione senza la sua uscita principale e il ciclo non se ne
+  accorgerebbe; meglio fermarsi e dirlo, anche se lo stop scatterebbe. Per una EMA stabile servono comunque diverse
+  volte il periodo: la serie parte dalla media semplice delle prime candele ricevute, e quel seme pesa ancora circa il
+  13,5% dopo un altro periodo. Il ciclo ne passa almeno 8.761, quante ne vuole il regime.
 
 ### 3. Regime non calcolabile: gli ingressi si bloccano (scelta dell'autore)
 
@@ -184,6 +198,15 @@ Alternativa scartata:
 - **Tutte le candele di tutti i mercati** (`Record<string, Candle[]>`) — più generale, ma oggi serve solo BTC e una
   mappa sposta su chi chiama la scelta della chiave; rimandata a quando servirà davvero (per esempio ADR-0020).
 - **Leggere le candele di BTC dentro `valuta`** — file o rete in una funzione pura, contro ADR-0016; scartata.
+- **EMA d'uscita non calcolabile → si valuta solo lo stop** — la posizione resterebbe aperta senza l'uscita che la
+  strategia usa davvero (lo stop al 15% è una rete di sicurezza), e una finestra troppo corta nel ciclo passerebbe
+  inosservata; scartata a favore dell'errore.
+- **Un solo limite largo (20.000) per tutti i periodi** — più semplice, ma lascerebbe passare un RSI a 1.400 scritto
+  per sbaglio; scartato a favore di due limiti.
+- **Minimi a zero per margini e stop** — un margine 0 sarebbe lecito, ma un 0,02 scritto come frazione (per dire 2%)
+  passerebbe come 0,02%; scartati a favore di minimi in punti (0,1 e 1).
+- **Accettare le chiavi ripetute** (comportamento di `JSON.parse`) — lo stop vero sarebbe un numero che l'autore non
+  vede nel punto in cui guarda; scartato.
 - **Un campo di riscaldamento della EMA nel file** (minimo di candele oltre il periodo) — risolve un problema che il
   punto 3 risolve già: senza regime non si entra, e con almeno 8.761 candele il seme è irrilevante; rimandata.
 

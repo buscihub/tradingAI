@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 
-// Configurazione della strategia (ADR-0015, guida Parte 5.1). I numeri stanno solo in config/strategia.json:
-// qui ci sono la forma e i limiti, mai i valori. Un campo mancante o fuori intervallo è un errore, mai un default:
+// Configurazione della strategia (ADR-0015, guida Parte 5.1). I numeri stanno solo nei file JSON della strategia:
+// config/strategia.json (quella del ciclo) e config/strategia-partenza.json (la strategia di partenza, per la misura di
+// Q9). Qui ci sono la forma e i limiti, mai i valori. Un campo mancante o fuori intervallo è un errore, mai un default:
 // meglio un ciclo fermo che un numero inventato.
 //
 // Chi applica cosa: valuta() (src/valutatore.ts) ingresso e uscita, e dei costi mostra solo il netto stimato; il
-// portafoglio (task 3.1) applica i costi (ADR-0016); il ciclo (Fase 4) perdita massima giornaliera e posizioni massime,
-// perché il valutatore resta puro e non vede la giornata.
+// portafoglio (task 3.1, ADR-0022) applica i costi (ADR-0016) e le posizioni massime; il ciclo (Fase 4) la perdita
+// massima giornaliera, perché il valutatore resta puro e non vede la giornata.
 // Le percentuali sono in punti percentuali (8 = 8%), come si leggono sul sito dell'exchange.
 //
 // L'ingresso è a varianti, scelte da `tipo` (ADR-0021): "rsiIncrocio" è la strategia di partenza (Q9, nel file
@@ -55,12 +56,18 @@ export class ErroreStrategia extends Error {
 // Limiti di validazione: respingono errori di battitura (un 60 al posto di 6, una virgola spostata), non giudicano la
 // strategia. Sono larghi apposta: dentro questi intervalli la scelta è dell'autore.
 const LIMITI = {
-  // Contro gli errori di battitura (87.600 al posto di 8.760), non legato a maxCandles del mercato: il regime di BTC
-  // vuole 8.761 candele, e che il ciclo ne tenga abbastanza è compito suo (ADR-0021, task 4.1).
-  periodoMax: 20_000,
+  // Due limiti per i periodi. Gli indicatori della strategia di partenza (RSI, medie, volume) restano entro le 500
+  // candele che il ciclo tiene oggi: un RSI a 1.400 è un errore di battitura. Il regime e le EMA del filtro sono lunghi
+  // per costruzione (8.760 candele): il limite largo ferma solo gli zeri in più (87.600). Che il ciclo tenga
+  // abbastanza candele è compito suo (ADR-0021, task 4.1).
+  periodoIndicatoriMax: 500,
+  periodoLungoMax: 20_000,
+  // Minimi in punti percentuali: un 0,02 scritto come frazione (per dire 2%) è un errore di validazione.
+  marginePctMin: 0.1,
   marginePctMax: 50,
   rapportoVolumeMax: 100,
   presaProfittoMaxPct: 1000,
+  stopMinPct: 1, // 0,15 per dire 15% sarebbe uno stop a −0,15%: errore di unità
   stopMaxPct: 99, // a 100% lo stop non scatterebbe mai; il tetto legato alla leva arriva con la Fase 8 (ADR-0010)
   maxCandeleUscita: 10_000,
   maxPosizioni: 10,
@@ -96,12 +103,12 @@ function annullabile<T>(o: Oggetto, chiave: string, percorso: string, leggi: () 
   return o[chiave] === null ? null : leggi();
 }
 
-function regimeBtc(ing: Oggetto): RegimeBtcConf | null {
+function leggiRegimeBtc(ing: Oggetto): RegimeBtcConf | null {
   return annullabile(ing, "regimeBtc", "ingresso.", () => {
     const r = sezione(ing, "regimeBtc", "ingresso.");
     return {
-      mediaPeriodo: numero(r, "mediaPeriodo", "ingresso.regimeBtc.", 2, LIMITI.periodoMax, true),
-      variazionePeriodo: numero(r, "variazionePeriodo", "ingresso.regimeBtc.", 1, LIMITI.periodoMax, true),
+      mediaPeriodo: numero(r, "mediaPeriodo", "ingresso.regimeBtc.", 2, LIMITI.periodoLungoMax, true),
+      variazionePeriodo: numero(r, "variazionePeriodo", "ingresso.regimeBtc.", 1, LIMITI.periodoLungoMax, true),
     };
   });
 }
@@ -114,9 +121,9 @@ function leggiIngresso(grezzo: Oggetto): Strategia["ingresso"] {
   if (tipo === "sopraEma") {
     return {
       tipo,
-      emaPeriodo: numero(ing, "emaPeriodo", "ingresso.", 2, LIMITI.periodoMax, true),
-      marginePct: numero(ing, "marginePct", "ingresso.", 0, LIMITI.marginePctMax),
-      regimeBtc: regimeBtc(ing),
+      emaPeriodo: numero(ing, "emaPeriodo", "ingresso.", 2, LIMITI.periodoLungoMax, true),
+      marginePct: numero(ing, "marginePct", "ingresso.", LIMITI.marginePctMin, LIMITI.marginePctMax),
+      regimeBtc: leggiRegimeBtc(ing),
     };
   }
   if (tipo !== "rsiIncrocio") {
@@ -134,22 +141,22 @@ function leggiIngresso(grezzo: Oggetto): Strategia["ingresso"] {
       `ingresso.medie.tipo: atteso "sma" o "ema", trovato ${JSON.stringify(tipoMedie) ?? "niente"}`,
     );
   }
-  const breve = numero(medie, "breve", "ingresso.medie.", 1, LIMITI.periodoMax, true);
-  const lunga = numero(medie, "lunga", "ingresso.medie.", 1, LIMITI.periodoMax, true);
+  const breve = numero(medie, "breve", "ingresso.medie.", 1, LIMITI.periodoIndicatoriMax, true);
+  const lunga = numero(medie, "lunga", "ingresso.medie.", 1, LIMITI.periodoIndicatoriMax, true);
   if (breve >= lunga) throw new ErroreStrategia(`ingresso.medie: la breve (${breve}) deve essere minore della lunga (${lunga})`);
 
   return {
     tipo,
     rsi: {
-      periodo: numero(rsi, "periodo", "ingresso.rsi.", 2, LIMITI.periodoMax, true),
+      periodo: numero(rsi, "periodo", "ingresso.rsi.", 2, LIMITI.periodoIndicatoriMax, true),
       sotto: numero(rsi, "sotto", "ingresso.rsi.", 0, 100),
     },
     medie: { tipo: tipoMedie, breve, lunga },
     volume: {
-      periodo: numero(vol, "periodo", "ingresso.volume.", 1, LIMITI.periodoMax, true),
+      periodo: numero(vol, "periodo", "ingresso.volume.", 1, LIMITI.periodoIndicatoriMax, true),
       minimoRapporto: numero(vol, "minimoRapporto", "ingresso.volume.", 0, LIMITI.rapportoVolumeMax),
     },
-    regimeBtc: regimeBtc(ing),
+    regimeBtc: leggiRegimeBtc(ing),
   };
 }
 
@@ -157,7 +164,7 @@ function leggiUscita(grezzo: Oggetto): Strategia["uscita"] {
   const usc = sezione(grezzo, "uscita", "");
   return {
     // Lo stop è una distanza positiva: 6 vuol dire −6%. Non è annullabile: lo stop non si spegne.
-    stopPct: numero(usc, "stopPct", "uscita.", 0.01, LIMITI.stopMaxPct),
+    stopPct: numero(usc, "stopPct", "uscita.", LIMITI.stopMinPct, LIMITI.stopMaxPct),
     presaProfittoPct: annullabile(usc, "presaProfittoPct", "uscita.", () =>
       numero(usc, "presaProfittoPct", "uscita.", 0.01, LIMITI.presaProfittoMaxPct),
     ),
@@ -167,8 +174,8 @@ function leggiUscita(grezzo: Oggetto): Strategia["uscita"] {
     sottoEma: annullabile(usc, "sottoEma", "uscita.", () => {
       const e = sezione(usc, "sottoEma", "uscita.");
       return {
-        periodo: numero(e, "periodo", "uscita.sottoEma.", 2, LIMITI.periodoMax, true),
-        marginePct: numero(e, "marginePct", "uscita.sottoEma.", 0, LIMITI.marginePctMax),
+        periodo: numero(e, "periodo", "uscita.sottoEma.", 2, LIMITI.periodoLungoMax, true),
+        marginePct: numero(e, "marginePct", "uscita.sottoEma.", LIMITI.marginePctMin, LIMITI.marginePctMax),
       };
     }),
   };
@@ -207,6 +214,39 @@ export function parseStrategia(grezzo: unknown): Strategia {
   };
 }
 
+// Chiavi ripetute nello stesso oggetto: JSON.parse tiene l'ultima in silenzio ("stopPct": 6, ... "stopPct": 60), e lo
+// stop vero sarebbe un numero che l'autore non vede. Si scorre il testo, già valido come JSON, con una pila: per ogni
+// oggetto le chiavi già viste e il nome sotto cui è annidato. Le chiavi si confrontano decodificate ("a" e "a"
+// sono la stessa). Restituisce il percorso della prima chiave ripetuta, o null. Chiavi uguali in oggetti diversi vanno bene.
+export function chiaveRipetuta(testo: string): string | null {
+  type Livello = { oggetto: boolean; nome: string; chiavi: Set<string>; attesaChiave: boolean; ultima: string };
+  const pila: Livello[] = [];
+  for (let i = 0; i < testo.length; i++) {
+    const ch = testo[i];
+    const cima = pila[pila.length - 1];
+    if (ch === '"') {
+      let j = i + 1;
+      while (testo[j] !== '"') j += testo[j] === "\\" ? 2 : 1;
+      if (cima?.oggetto && cima.attesaChiave) {
+        const chiave = JSON.parse(testo.slice(i, j + 1)) as string;
+        if (cima.chiavi.has(chiave)) return [...pila.map((l) => l.nome).filter((n) => n !== ""), chiave].join(".");
+        cima.chiavi.add(chiave);
+        cima.attesaChiave = false;
+        cima.ultima = chiave;
+      }
+      i = j;
+    } else if (ch === "{" || ch === "[") {
+      const nome = cima === undefined ? "" : cima.oggetto ? cima.ultima : "[]";
+      pila.push({ oggetto: ch === "{", nome, chiavi: new Set(), attesaChiave: ch === "{", ultima: "" });
+    } else if (ch === "}" || ch === "]") {
+      pila.pop();
+    } else if (ch === "," && cima?.oggetto) {
+      cima.attesaChiave = true;
+    }
+  }
+  return null;
+}
+
 // Legge il file a ogni chiamata: il ciclo la chiama a ogni giro, così una modifica vale senza riavviare.
 export function caricaStrategia(percorso: string): Strategia {
   let testo: string;
@@ -220,6 +260,10 @@ export function caricaStrategia(percorso: string): Strategia {
     grezzo = JSON.parse(testo);
   } catch (e) {
     throw new ErroreStrategia(`${percorso}: JSON non valido (${(e as Error).message})`);
+  }
+  const ripetuta = chiaveRipetuta(testo);
+  if (ripetuta !== null) {
+    throw new ErroreStrategia(`${percorso}: chiave ripetuta "${ripetuta}" (JSON terrebbe solo l'ultima)`);
   }
   try {
     return parseStrategia(grezzo);

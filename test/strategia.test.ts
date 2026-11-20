@@ -126,7 +126,7 @@ describe("parseStrategia", () => {
     c.costi.slippagePct = 5;
     expect(() => parseStrategia(c)).not.toThrow();
     c.ingresso.rsi.sotto = 100;
-    c.uscita.stopPct = 0.01;
+    c.uscita.stopPct = 1;
     expect(() => parseStrategia(c)).not.toThrow();
   });
 
@@ -235,6 +235,46 @@ describe("parseStrategia: varianti e campi annullabili (ADR-0021)", () => {
   test("i periodi lunghi del regime passano fino a 20.000 candele", () => {
     const c = filtro();
     c.ingresso.regimeBtc = { mediaPeriodo: 20_000, variazionePeriodo: 20_000 };
+    expect(() => parseStrategia(c)).not.toThrow();
+  });
+
+  test("limite stretto (500) per gli indicatori della strategia di partenza, largo solo per il filtro", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso.rsi.periodo = 1400), "ingresso.rsi.periodo"],
+      [(c) => (c.ingresso.medie.lunga = 720), "ingresso.medie.lunga"],
+      [(c) => (c.ingresso.volume.periodo = 501), "ingresso.volume.periodo"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = valida() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+    const c = valida() as Record<string, any>;
+    c.ingresso.rsi.periodo = 500;
+    expect(() => parseStrategia(c)).not.toThrow();
+    const f = filtro() as Record<string, any>;
+    f.ingresso.emaPeriodo = 20_000;
+    f.uscita.sottoEma.periodo = 20_000;
+    expect(() => parseStrategia(f)).not.toThrow();
+  });
+
+  test("valori scritti come frazione invece che in punti → errore (margine ≥ 0,1, stop ≥ 1)", () => {
+    const casi: [(c: Record<string, any>) => void, string][] = [
+      [(c) => (c.ingresso.marginePct = 0.02), "ingresso.marginePct"],
+      [(c) => (c.ingresso.marginePct = 0), "ingresso.marginePct"],
+      [(c) => (c.uscita.sottoEma.marginePct = 0.02), "uscita.sottoEma.marginePct"],
+      [(c) => (c.uscita.stopPct = 0.15), "uscita.stopPct"],
+      [(c) => (c.uscita.stopPct = 0.99), "uscita.stopPct"],
+    ];
+    for (const [rompi, campo] of casi) {
+      const c = filtro() as Record<string, any>;
+      rompi(c);
+      expect(errore(() => parseStrategia(c))).toContain(campo);
+    }
+    const c = filtro() as Record<string, any>;
+    c.ingresso.marginePct = 0.1;
+    c.uscita.sottoEma.marginePct = 0.1;
+    c.uscita.stopPct = 1;
     expect(() => parseStrategia(c)).not.toThrow();
   });
 
@@ -401,6 +441,31 @@ describe("rompilo: lettura del file della strategia", () => {
     const testo = JSON.stringify(c).replace('"uscita":{', '"uscita":{"__proto__":{"stopPct":6,"presaProfittoPct":null},');
     const p = scrivi(testo);
     expect(errore(() => caricaStrategia(p))).toContain("uscita.stopPct");
+  });
+
+  test("chiave ripetuta nello stesso oggetto → errore che la nomina (JSON terrebbe l'ultima)", () => {
+    const intero = JSON.stringify(filtro());
+    const casi: [string, string][] = [
+      [intero.replace('"stopPct":15', '"stopPct":15,"stopPct":60'), '"uscita.stopPct"'],
+      [intero.replace('"variazionePeriodo":8760', '"variazionePeriodo":8760,"variazionePeriodo":876'), '"ingresso.regimeBtc.variazionePeriodo"'],
+      [intero.replace('"costi":', '"costi":{"commissionePct":1},"costi":'), '"costi"'],
+      // Stessa chiave scritta con un escape: è la stessa chiave.
+      [intero.replace('"stopPct":15', '"stopPct":15,"stop\\u0050ct":60'), '"uscita.stopPct"'],
+    ];
+    for (const [testo, attesa] of casi) {
+      expect(() => JSON.parse(testo)).not.toThrow(); // il JSON è valido: lo ferma solo il controllo
+      const p = scrivi(testo);
+      const msg = errore(() => caricaStrategia(p));
+      expect(msg).toContain(p);
+      expect(msg).toContain(`chiave ripetuta ${attesa}`);
+    }
+  });
+
+  test("chiavi uguali in oggetti diversi, e chiavi dentro le stringhe, restano valide", () => {
+    // marginePct e periodo compaiono sia nell'ingresso sia in sottoEma; "tipo" anche dentro una stringa di commento.
+    const c = { ...filtro(), nota: 'un "tipo": e un "stopPct": dentro un testo, con \\" e {[', lista: [{ a: 1 }, { a: 2 }] };
+    const p = scrivi(JSON.stringify(c, null, 2));
+    expect(caricaStrategia(p)).toEqual(filtro() as never);
   });
 
   test("un campo annullabile ereditato dal prototipo non conta come scritto", () => {

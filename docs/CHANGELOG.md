@@ -9,6 +9,12 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-18 — Task 3.4: metriche
+
+- `src/metriche.ts`: funzioni pure della scheda A14 su curva e operazioni chiuse: capitale e variazione, confronto con i benchmark, operazioni, vincenti e perdenti, win rate, migliore e peggiore, risultato medio dei vincenti e dei perdenti, drawdown massimo sulle istantanee, commissioni totali, durata media, tempo in posizione.
+- Senza operazioni (o curva vuota) ogni metrica dà `null`, mai 0. I tre numeri sui segnali di A14 sono rimandati al 4.3.
+- `test/metriche.test.ts`: 34 test; suite intera a 176 test.
+
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 
 - `docs/DESIGN_DOC.md`: nuove righe 3.0c, 3.0d e 3.5 nel §5.1 (nessuna spuntata); ADR-0020…0023 prenotati nel §6.

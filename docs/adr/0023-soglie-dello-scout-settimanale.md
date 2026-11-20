@@ -1,7 +1,7 @@
 # ADR-0023: Soglie dello scout settimanale
 
 - **Data:** 2026-11-18
-- **Stato:** Proposta
+- **Stato:** Accettata
 - **Task collegato:** §5.1 · 6.1 (e 6.2 per l'uso della candidata)
 
 ## Contesto
@@ -31,8 +31,11 @@ stringhe. Da riverificare nei test con il finto e una volta a mano prima della F
 
 ## Decisione
 
-Proposta, da confermare o correggere punto per punto (le scelte sono dell'autore; sotto, per ognuna, il valore di
-partenza proposto e le alternative).
+**L'autore (2026-11-20) accetta tutte le proposte qui sotto, senza modifiche**: universo, esclusioni (lista fissa delle
+stablecoin più regola di sicurezza, `stTag`, `innovation`, coin già osservate), turnover24h >= 25.000 USDC, spread <= 50
+punti base, momentum7 > 0, punteggio a media dei ranghi con lo spareggio indicato, una candidata più due riserve
+informative, esito "nessuna" con il conteggio per stadio, arresto in caso di errore o dati incompleti. Nessun tetto
+al rialzo. Per ognuna restano sotto il valore e le alternative scartate.
 
 ### (a) Universo
 

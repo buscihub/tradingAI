@@ -14,7 +14,7 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 - `src/portafoglio.ts`: `nuovoPortafoglio`, `apri` e `chiudi` pure (costi tramite `costi.ts`, quota = min(cassa, 33% del valore attuale), id `AAAA-MM-GG-HHMM-MERCATO-lato` in UTC dalla candela, idempotenza, rifiuto di riaperture sulla stessa candela), `valorePortafoglio`, `validaStato`.
 - `leggiPortafoglio` e `scriviPortafoglio`: `state/portafoglio.json` scritto in modo atomico; file assente = portafoglio nuovo, corrotto = errore; temporanei `.tmp-*` ignorati. Il valutatore riceve il prezzo del segnale (ADR-0022).
 - `src/config.ts`: `portafoglio.capitaleIniziale = 120`.
-- `test/portafoglio.test.ts`: 38 test, compreso il "rompilo" sulle scritture (temporaneo dopo scrittura fallita, scrittura parziale); suite intera a 180 test.
+- `test/portafoglio.test.ts`: 43 test, compreso il "rompilo" sulle scritture (temporaneo dopo scrittura fallita, scrittura parziale, temporanei orfani); suite intera a 185 test. Importo minimo d'ordine (`portafoglio.importoMinimo`, 5 USDC) e `maxPosizioni` controllati in apertura.
 
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 

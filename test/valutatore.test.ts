@@ -327,6 +327,25 @@ describe("regimeBtc", () => {
     expect(regimeBtc(lunga, confRegime)!.regime).toBe("ribasso");
   });
 
+  test("distanza dalla media sotto il milionesimo di punto → vale zero, quindi laterale", () => {
+    // Ultime tre 100, 100, 100,0000001: la chiusura è sopra la media di circa 0,00000007%, e la variazione è +11,1%.
+    // Senza l'arrotondamento a 6 decimali sarebbe rialzo.
+    const r = regimeBtc(candeleFino([90, 100, 100, 100, 100.0000001], 4), confRegime)!;
+    expect(r.distanzaMediaPct).toBe(0);
+    expect(r.regime).toBe("laterale");
+  });
+
+  test("media più lunga della variazione: servono mediaPeriodo candele, la variazione guarda solo indietro di 2", () => {
+    const conf = { mediaPeriodo: 5, variazionePeriodo: 2 };
+    // Media 96, chiusura 110 sopra; variazione rispetto a 120 (due candele prima) −8,3% → laterale.
+    // Se la variazione partisse dalla prima candela (50) sarebbe +120% e quindi rialzo.
+    const r = regimeBtc(candeleFino([50, 100, 120, 100, 110], 4), conf)!;
+    expect(r.regime).toBe("laterale");
+    expect(r.variazionePct).toBeCloseTo((110 / 120 - 1) * 100, 5);
+    expect(r.distanzaMediaPct).toBeCloseTo((110 / 96 - 1) * 100, 5);
+    expect(regimeBtc(candeleFino([100, 120, 100, 110], 4), conf)).toBeNull(); // 4 candele: la media a 5 non c'è
+  });
+
   test("chiusure non valide nella finestra → non calcolabile", () => {
     expect(regimeBtc(candeleFino([100, 101, Number.NaN, 103, 110], 4), confRegime)).toBeNull();
     expect(regimeBtc(candeleFino([0, 101, 102, 103, 110], 4), confRegime)).toBeNull();
@@ -340,7 +359,7 @@ describe("filtro di regime: ingresso", () => {
     expect(s!.prezzo).toBe(110);
     expect(s!.motivo).toBe(
       "chiusura a 110, +4,8% dalla EMA 3 a 105, almeno +2%; " +
-        "regime di BTC rialzo: 4,8% sopra la media a 3 candele, +10% in 4 candele",
+        "regime di BTC rialzo: 4,8% sopra la media a 3, +10% in 4 candele",
     );
     expect(s!.condizioni.map((c) => c.nome)).toEqual(["distanzaEmaPct", "btcDistanzaMediaPct", "btcVariazionePct", "regimeBtc"]);
     expect(s!.condizioni.find((c) => c.nome === "regimeBtc")).toEqual({ nome: "regimeBtc", valore: 1, soglia: -1, ok: true });
@@ -371,11 +390,34 @@ describe("filtro di regime: ingresso", () => {
     expect(valuta("ETHUSDC", coinSopra, null, filtro, ctx(btcRialzo, 4))).toBeNull(); // BTC avanti
   });
 
-  test("sotto il margine → null; margine 0 e chiusura sulla EMA → entra (almeno vuol dire ≥)", () => {
+  test("sotto il margine → null; esattamente al 2% → entra (almeno vuol dire ≥)", () => {
     // EMA (104 + 100) / 2 = 102: 104 è +1,96%, sotto il 2%.
     expect(valuta("ETHUSDC", candele([100, 100, 100, 104]), null, filtro, ctx(btcRialzo))).toBeNull();
-    const zero = { ...filtro, ingresso: { ...ingressoFiltro, marginePct: 0 } };
-    expect(valuta("ETHUSDC", candele([100, 100, 100, 100]), null, zero, ctx(btcRialzo))?.azione).toBe("compra");
+    // Seme 98, EMA (102 + 98) / 2 = 100: 102 è esattamente +2% (in virgola mobile 2,0000000000000018).
+    const s = valuta("ETHUSDC", candele([98, 98, 98, 102]), null, filtro, ctx(btcRialzo));
+    expect(s?.azione).toBe("compra");
+    expect(s!.condizioni[0].valore).toBe(2);
+  });
+
+  test("rientro subito dopo uno stop se la chiusura è ancora sopra la EMA: ingresso su livello (ADR-0019)", () => {
+    // Ingresso a 130, chiusura 110: −15,4%, stop. Ma 110 è ancora +4,8% sopra la EMA: senza posizione si rientra.
+    const pos: PosizioneAperta = { mercato: "ETHUSDC", prezzoIngresso: 130, tempoIngresso: 0 };
+    expect(valuta("ETHUSDC", coinSopra, pos, filtro)?.motivo).toStartWith("stop di perdita");
+    expect(valuta("ETHUSDC", coinSopra, null, filtro, ctx(btcRialzo))?.azione).toBe("compra");
+  });
+
+  test("BTC sulla media: il motivo dice \"sulla media\", non \"0% sopra\"", () => {
+    // Media delle ultime tre 100, chiusura 100, +11,1% in 4 candele → laterale.
+    const s = valuta("ETHUSDC", coinSopra, null, filtro, ctx([90, 100, 100, 100, 100]));
+    expect(s?.motivo).toEndWith("regime di BTC laterale: sulla media a 3, +11,1% in 4 candele");
+  });
+
+  test("ultima chiusura di BTC NaN o zero → regime non calcolabile, nessun ingresso", () => {
+    for (const ultima of [Number.NaN, 0]) {
+      const btc = [100, 101, 102, 103, ultima];
+      expect(regimeBtc(candeleFino(btc, 3), confRegime)).toBeNull();
+      expect(valuta("ETHUSDC", coinSopra, null, filtro, ctx(btc))).toBeNull();
+    }
   });
 
   test("EMA non calcolabile sulla coin → null", () => {
@@ -424,11 +466,25 @@ describe("filtro di regime: uscita", () => {
     expect(valuta("ETHUSDC", serie, pos, filtro)).toBeNull();
   });
 
-  test("EMA non calcolabile in uscita: lo stop funziona lo stesso", () => {
-    const s = valuta("ETHUSDC", candele([100, 80]), pos, filtro);
-    expect(s?.motivo).toStartWith("stop di perdita");
-    expect(s!.condizioni.map((c) => c.nome)).toEqual(["stopPct", "nettoStimatoPct"]);
-    expect(valuta("ETHUSDC", candele([100, 95]), pos, filtro)).toBeNull();
+  test("EMA non calcolabile con una posizione aperta → errore che lo dice, anche se lo stop scatterebbe", () => {
+    expect(() => valuta("ETHUSDC", candele([100, 95]), pos, filtro)).toThrow("EMA 3 non calcolabile");
+    expect(() => valuta("ETHUSDC", candele([100, 80]), pos, filtro)).toThrow("ricevute 2 candele, ne servono almeno 3");
+    // Una chiusura non valida dentro la finestra rompe la EMA: stesso errore.
+    expect(() => valuta("ETHUSDC", candele([100, 100, 100, Number.NaN, 95]), pos, filtro)).toThrow("non calcolabile");
+  });
+
+  test("senza uscita sotto la EMA nel file, poche candele non sono un errore", () => {
+    const senzaEma = parseStrategia({ ...filtro, uscita: { ...filtro.uscita, sottoEma: null } });
+    expect(valuta("ETHUSDC", candele([100, 80]), pos, senzaEma)?.motivo).toStartWith("stop di perdita");
+    expect(valuta("ETHUSDC", candele([100, 95]), pos, senzaEma)).toBeNull();
+  });
+
+  test("presa di profitto e sotto la EMA insieme → vince la presa", () => {
+    const conPresa = parseStrategia({ ...filtro, uscita: { ...filtro.uscita, presaProfittoPct: 8 } });
+    // Ingresso a 50: 90 è +80% dall'ingresso, ma −5,26% dalla EMA 95.
+    const s = valuta("ETHUSDC", candele([100, 100, 100, 90]), { ...pos, prezzoIngresso: 50 }, conPresa);
+    expect(s?.motivo).toStartWith("presa di profitto: chiusura a 90, +80%");
+    expect(s!.condizioni.find((c) => c.nome === "sottoEmaPct")!.ok).toBe(true);
   });
 
   test("ordine stop → presa → sotto la EMA → tempo con tutte le uscite attive", () => {

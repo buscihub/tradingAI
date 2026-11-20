@@ -55,6 +55,8 @@ const ultimaEma = (chiusure: number[], periodo: number): number | null => emaSer
 
 // Regime di BTC sull'ultima candela ricevuta (ADR-0018): rialzo se la chiusura è sopra la media semplice e la
 // variazione è positiva, ribasso se è sotto e la variazione è negativa, laterale negli altri casi (pareggi compresi).
+// I confronti si fanno sui valori arrotondati a 6 decimali, come le soglie del valutatore: una distanza dalla media
+// sotto il milionesimo di punto vale zero, quindi laterale.
 // Null se non calcolabile: servono max(mediaPeriodo, variazionePeriodo + 1) candele con chiusure valide.
 // La media si calcola solo sull'ultima finestra: smaSerie sull'intera serie costerebbe n·mediaPeriodo.
 // Le candele si contano, non le ore: con un buco nello storico la variazione copre un po' più di tempo.
@@ -138,6 +140,11 @@ function ingressoRsiIncrocio(mercato: string, candele: readonly Candle[], ing: I
 
 // Filtro di tendenza (ADR-0019): la chiusura almeno `marginePct` sopra la EMA. "Almeno" vuol dire ≥, sul movimento
 // arrotondato a 6 decimali come le uscite (ADR-0016).
+// L'ingresso guarda un livello, non un incrocio: dopo uno stop, se la chiusura è ancora sopra la EMA del margine, la
+// candela successiva rientra. È il comportamento della ricerca e di ADR-0019 (ADR-0021), non una svista.
+// Con meno candele del periodo la EMA non esiste e non si entra. Per una EMA stabile servono però diverse volte il
+// periodo: la serie parte dalla media semplice delle prime candele ricevute, e quel seme pesa ancora circa il 13,5%
+// dopo un altro periodo (e^−2). Il ciclo ne passa almeno 8.761, quante ne vuole il regime (ADR-0021).
 function ingressoSopraEma(mercato: string, candele: readonly Candle[], ing: IngressoSopraEma): Segnale | null {
   const chiusure = candele.map((c) => c.close);
   const chiusura = chiusure[chiusure.length - 1];
@@ -174,10 +181,15 @@ function filtraRegime(
     // 1 rialzo, 0 laterale, −1 ribasso: entra tutto tranne il ribasso.
     { nome: "regimeBtc", valore: codice, soglia: -1, ok: true },
   ];
-  const lato = stato.distanzaMediaPct >= 0 ? "sopra" : "sotto";
+  // "sulla media" quando la distanza, già arrotondata per la stampa, è zero: "0% sopra" non vuol dire niente.
+  const distanza = fmt(Math.abs(stato.distanzaMediaPct));
+  const rispetto =
+    distanza === "0"
+      ? "sulla media"
+      : `${distanza}% ${stato.distanzaMediaPct > 0 ? "sopra" : "sotto"} la media`;
   const motivo =
-    `${base.motivo}; regime di BTC ${stato.regime}: ${fmt(Math.abs(stato.distanzaMediaPct))}% ${lato} la media a ` +
-    `${fmtIntero(conf.mediaPeriodo)} candele, ${fmtSegno(stato.variazionePct)}% in ${fmtIntero(conf.variazionePeriodo)} candele`;
+    `${base.motivo}; regime di BTC ${stato.regime}: ${rispetto} a ${fmtIntero(conf.mediaPeriodo)}, ` +
+    `${fmtSegno(stato.variazionePct)}% in ${fmtIntero(conf.variazionePeriodo)} candele`;
   return { ...base, motivo, condizioni };
 }
 
@@ -209,17 +221,25 @@ function valutaUscita(mercato: string, candele: readonly Candle[], p: PosizioneA
     condizioni.push({ nome: "presaProfittoPct", valore: lordoPct, soglia: presaProfittoPct, ok: presa });
   }
 
-  // Con la EMA non calcolabile (poche candele) questa uscita non scatta e non compare; lo stop resta.
+  // EMA non calcolabile con una posizione aperta (meno candele del periodo, o una chiusura non valida nella finestra):
+  // errore, non null. Un null terrebbe la posizione senza la sua uscita principale, e il ciclo non se ne accorgerebbe;
+  // meglio fermarsi e dirlo. Vale anche se lo stop scatterebbe: la finestra sbagliata va corretta comunque.
+  // Come per l'ingresso, una EMA stabile vuole diverse volte il periodo di candele (vedi ingressoSopraEma).
   let sotto = false;
-  let ema: number | null = null;
+  let ema = 0;
   let distanzaEma = 0;
   if (sottoEma !== null) {
-    ema = ultimaEma(candele.map((c) => c.close), sottoEma.periodo);
-    if (ema !== null && ema > 0) {
-      distanzaEma = distanzaPct(chiusura, ema);
-      sotto = distanzaEma <= -sottoEma.marginePct;
-      condizioni.push({ nome: "sottoEmaPct", valore: distanzaEma, soglia: -sottoEma.marginePct, ok: sotto });
+    const valore = ultimaEma(candele.map((c) => c.close), sottoEma.periodo);
+    if (valore === null || !(valore > 0)) {
+      throw new Error(
+        `valuta: EMA ${sottoEma.periodo} non calcolabile per l'uscita di ${mercato}: ricevute ${candele.length} ` +
+          `candele, ne servono almeno ${sottoEma.periodo} con chiusure valide`,
+      );
     }
+    ema = valore;
+    distanzaEma = distanzaPct(chiusura, ema);
+    sotto = distanzaEma <= -sottoEma.marginePct;
+    condizioni.push({ nome: "sottoEmaPct", valore: distanzaEma, soglia: -sottoEma.marginePct, ok: sotto });
   }
 
   let tempo = false;
@@ -240,7 +260,7 @@ function valutaUscita(mercato: string, candele: readonly Candle[], p: PosizioneA
   else if (presa) causa = `presa di profitto: ${daIngresso}, oltre la soglia di +${fmt(presaProfittoPct!)}%`;
   else if (sotto) {
     causa =
-      `uscita sotto la EMA: ${fmtSegno(distanzaEma)}% dalla EMA ${fmtIntero(sottoEma!.periodo)} a ${fmtPrezzo(ema!)}, ` +
+      `uscita sotto la EMA: ${fmtSegno(distanzaEma)}% dalla EMA ${fmtIntero(sottoEma!.periodo)} a ${fmtPrezzo(ema)}, ` +
       `oltre la soglia di -${fmt(sottoEma!.marginePct)}%; ${daIngresso}`;
   } else causa = `uscita per tempo: ${trascorse} candele dall'ingresso, limite ${maxCandele}; ${daIngresso}`;
 

@@ -105,7 +105,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 158 test, tutti con broker, cervello e rete finti.
+`bun test`: 171 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
@@ -115,7 +115,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 - `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
 - `test/valutatore.test.ts` (33): ingresso con le tre condizioni, uscite e loro priorità, soglie esatte, dati insufficienti, determinismo, argomenti non modificati.
 - `test/costi.test.ts` (10): prezzo eseguito con slippage, acquisto e vendita, costo del giro, validazione dei costi.
-- `test/notify.test.ts` (16): formato dei messaggi, soglia dell'errore di mercato, invio che non lancia (HTTP errato, risposta non JSON, timeout, rete assente), token oscurato, stampa sul terminale se mancano le credenziali.
+- `test/notify.test.ts` (29): formato dei messaggi, nuovo tentativo su 429 e 5xx, soglia dell'errore di mercato, invio che non lancia (HTTP errato, risposta non JSON, timeout, rete assente), token oscurato, stampa sul terminale se mancano le credenziali.
 
 ## Aggiungere un pezzo
 

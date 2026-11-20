@@ -51,7 +51,7 @@ Gli altri sono della Fase 0, archiviata.
 | `baton.ts` | il testimone: validazione, lettura tollerante (corrotto = assente), scrittura atomica + copia in `history/` |
 | `lock.ts` | il lucchetto: creazione esclusiva (`wx`), presa atomica di un lucchetto stantio via `rename` |
 | `time.ts` | ora di Roma, sveglie dovute, sveglie saltate, id della sveglia |
-| `notify.ts` | Telegram, console e memoria (per i test). Non blocca mai la sveglia |
+| `notify.ts` | Telegram, console e memoria (per i test); messaggi formattati di segnale e di servizio (ciclo avviato/fermato, errore di mercato dopo `notifiche.giriErroreMercato` giri, posizione chiusa). L'invio non blocca mai il chiamante; senza token o chat id stampa sul terminale; il token non compare nei log |
 | `log.ts` | log su file per sveglia; `redact` toglie le chiavi registrate da ogni testo |
 | `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
 | `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. |
@@ -105,7 +105,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 142 test, tutti con broker, cervello e rete finti.
+`bun test`: 158 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
@@ -115,6 +115,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 - `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
 - `test/valutatore.test.ts` (33): ingresso con le tre condizioni, uscite e loro priorità, soglie esatte, dati insufficienti, determinismo, argomenti non modificati.
 - `test/costi.test.ts` (10): prezzo eseguito con slippage, acquisto e vendita, costo del giro, validazione dei costi.
+- `test/notify.test.ts` (16): formato dei messaggi, soglia dell'errore di mercato, invio che non lancia (HTTP errato, risposta non JSON, timeout, rete assente), token oscurato, stampa sul terminale se mancano le credenziali.
 
 ## Aggiungere un pezzo
 

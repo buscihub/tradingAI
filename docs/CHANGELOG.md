@@ -7,6 +7,17 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ---
 
+## Fase 4 · Ciclo e segnali
+
+### 2026-11-20 — Task 4.2: Notifica dei segnali su Telegram (anticipo di fase, deciso dall'autore)
+
+- `src/notify.ts`: messaggi formattati di segnale (azione e mercato in evidenza, prezzo, motivo, ora di Roma), ciclo avviato/fermato, errore di mercato e posizione chiusa; funzioni `notifica*` che non bloccano mai il chiamante.
+- `src/notify.ts`: se mancano token o chat id il messaggio va sul terminale; il token è oscurato nei log.
+- `src/config.ts`: `notifiche.giriErroreMercato = 3`.
+- `test/notify.test.ts`: 16 test nuovi (suite da 142 a 158).
+
+---
+
 ## Fase 3 · Portafoglio e verdetto
 
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3

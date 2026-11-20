@@ -140,7 +140,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 
 **Fase 4 · Ciclo e segnali**
 - [ ] 4.1 Il ciclo: processo continuo 24/7, ogni 5 minuti controlla se c'è una candela chiusa nuova; riusa lucchetto, testimone e id deterministici (A15)
-- [ ] 4.2 Notifica dei segnali su Telegram, riusando `notify.ts` (A16)
+- [x] 4.2 Notifica dei segnali su Telegram, riusando `notify.ts` (A16) (anticipo di fase, deciso dall'autore)
 - [ ] 4.3 Segnali eseguiti in automatico sul portafoglio simulato, ognuno registrato col suo motivo (A17, adattato: niente conferma manuale)
 - **Uscita:** il ciclo gira da solo per giorni e sopravvive a un kill.
 

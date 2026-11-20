@@ -1,6 +1,6 @@
 # ADR-0023: Soglie dello scout settimanale
 
-- **Data:** 2026-11-18
+- **Data:** 2026-11-18 (bozza); decisione dell'autore del 2026-11-20
 - **Stato:** Accettata
 - **Task collegato:** §5.1 · 6.1 (e 6.2 per l'uso della candidata)
 
@@ -34,12 +34,15 @@ stringhe. Da riverificare nei test con il finto e una volta a mano prima della F
 **L'autore (2026-11-20) accetta tutte le proposte qui sotto, senza modifiche**: universo, esclusioni (lista fissa delle
 stablecoin più regola di sicurezza, `stTag`, `innovation`, coin già osservate), turnover24h >= 25.000 USDC, spread <= 50
 punti base, momentum7 > 0, punteggio a media dei ranghi con lo spareggio indicato, una candidata più due riserve
-informative, esito "nessuna" con il conteggio per stadio, arresto in caso di errore o dati incompleti. Nessun tetto
-al rialzo. Per ognuna restano sotto il valore e le alternative scartate.
+informative, esito "nessuna" con il conteggio per stadio. Nessun tetto al rialzo. Sui guasti l'autore decide in modo
+diverso dalla bozza (2026-11-20): una coppia con candele giornaliere anomale **si scarta e si conta** (stadio
+`dati_candele`); lo scout **si ferma solo** per guasti di rete, limite di frequenza (429), elenco incompleto o paginato. Per ognuna restano sotto il valore e le alternative scartate.
 
 ### (a) Universo
 
-Due chiamate pubbliche, con il `get` e il fetch iniettato di `src/mercato.ts` (nessun nuovo modo di parlare con la rete):
+Due chiamate pubbliche, con il `get` e il fetch iniettato di `src/mercato.ts` (nessun nuovo modo di parlare con la rete,
+e un solo contatore di frequenza condiviso con il resto del programma: scout e mercato nello stesso processo non superano
+insieme una richiesta al secondo):
 
 1. `GET /v5/market/instruments-info?category=spot&limit=1000`: elenco degli strumenti. Si tengono quelli con
    `quoteCoin === config.market.quote` (USDC). Oggi 129 strumenti in tutto, quindi una pagina basta; se la risposta
@@ -85,7 +88,9 @@ l'ordinamento. Proposta: usare il turnover 24h dei ticker come filtro (una chiam
 **Spread massimo** (da `bid1Price`, `ask1Price`): `(ask - bid) / media` sotto una soglia. Valori: **50 punti base**
 (0,5%, proposta; scarta LIT 71, KOR 294, AERO 149, BILL 121, GROVE 108 e ICNT 50,4), 30 punti base (più stretta, scarta anche MNT, XLM, TRUMP, UNI...), oppure nessuno (si fida del turnover).
 È un'istantanea che cambia di minuto in minuto: se decide si registra il valore misurato, e va messo un margine.
-Si scarta anche una coppia con `bid` o `ask` pari a zero o con `ask < bid`.
+Si scarta anche una coppia con `bid` o `ask` pari a zero o con `ask < bid` (stadio `dati_mancanti`). Lo spread si arrotonda a
+6 decimali prima del confronto con la soglia: 10,025 meno 9,975 in virgola mobile fa 0,05000000000000071 e una coppia
+esattamente a 50 punti base verrebbe scartata per un errore di calcolo. Il bordo è incluso (spread = 50 passa).
 
 ### (d) Ordinamento
 
@@ -99,7 +104,8 @@ Sulle coppie sopravvissute:
 - **volume** = `turnover24h` dai ticker (in USDC, confrontabile tra coppie, a differenza di `volume24h` che è in unità
   della coin).
 - **Punteggio** = media dei due piazzamenti (1 = migliore): `(rango_momentum7 + rango_turnover) / 2`, il più basso vince.
-  Il rango evita di sommare grandezze incomparabili (percentuali e USDC) e non è dominato dai valori estremi.
+  Il rango evita di sommare grandezze incomparabili (percentuali e USDC) e non è dominato dai valori estremi. Valori
+  uguali hanno lo stesso rango, **di gara** (1, 1, 3, non 1, 1, 2), e lo spareggio sotto scioglie i pareggi di punteggio.
 - **Spareggio deterministico**, in quest'ordine: punteggio più basso; poi turnover24h più alto; poi momentum7 più alto;
   infine `symbol` in ordine alfabetico. I momentum si arrotondano a 4 decimali prima di confrontarli, per non far decidere
   l'ultima cifra di un numero in virgola mobile. Stessi dati → stessa candidata, sempre (serve ai test e alla difesa
@@ -127,7 +133,15 @@ al rialzo** (es. escludere momentum7 > +100%)? Proposta: no, ma il valore va nel
   (quante coppie sono cadute a ogni stadio) e messaggio Telegram "nessuna candidata questa settimana". Alternative:
   rilassare le soglie in automatico (scartata: rende il risultato dipendente da numeri che l'autore non ha scelto);
   riproporre la candidata della settimana prima (scartata: la tiene in osservazione senza una ragione nuova).
-- **Errore di rete o dati incompleti**: lo scout si ferma, non decide su metà dei dati, e il messaggio lo dice.
+- **Guasti**: lo scout **si ferma** (errore con messaggio, nessuna candidata) per rete o timeout, HTTP 429 o codice 10006,
+  risposta non leggibile o HTTP 5xx, elenco strumenti o ticker assente, duplicato o su più pagine (`nextPageCursor`): non
+  decide su metà dei dati. **Non si ferma**, e scarta la coppia contandola, per: ticker mancante o con campi non
+  utilizzabili (`dati_mancanti`); candele giornaliere malformate, lista assente, giorno doppio, giorno mancante nella
+  finestra del momentum o errore dell'exchange su quella sola coppia con risposta 200 (`dati_candele`).
+- **Stadi del conteggio** (nell'ordine in cui si controllano): `gia_nel_portafoglio`, `gia_osservata`, `non_in_trading`,
+  `etichetta_rischio`, `stablecoin`, `dati_mancanti`, `turnover_basso`, `spread_largo`, `dati_candele`, `storia_breve`,
+  `momentum_non_positivo`. Una coppia cade nel primo stadio che la scarta, quindi la somma degli stadi più le candidate
+  è l'universo USDC.
 - **Coin già osservate**: una coin già scelta nelle settimane precedenti viene scartata ("già osservata"), altrimenti il
   filtro riproporrebbe ogni settimana la stessa. Quante coin tenere in osservazione insieme e per quanto tempo si decide
   nel 6.2 (il budget è fuori dallo scout: ADR-0009).

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { config } from "../src/config.ts";
+import { RateLimitError, fetchPrice } from "../src/mercato.ts";
 import {
   ScoutError, filterPairs, looksStable, momentum, parseInstruments, parseTickers, rankPairs, runScout, fetchDailyClosed,
   type Instrument, type Ticker,
@@ -113,6 +114,56 @@ describe("scout: filtro", () => {
   test("lista stablecoin senza distinzione di maiuscole", () => {
     const r = run([I("usdt")], [T("usdt")]);
     expect(r.scartate.stablecoin).toBe(1);
+  });
+});
+
+describe("scout: bordi", () => {
+  const T = (e: Record<string, unknown>) => [...parseTickers([tick("X", e)]).values()][0]!;
+  test("stablecoin: prezzo 0,90 e 1,15 inclusi, range esattamente 1% escluso", () => {
+    expect(looksStable(T({ lastPrice: "0.9", highPrice24h: "0.9", lowPrice24h: "0.9" }))).toBe(true);
+    expect(looksStable(T({ lastPrice: "1.15", highPrice24h: "1.15", lowPrice24h: "1.15" }))).toBe(true);
+    expect(looksStable(T({ lastPrice: "0.8999", highPrice24h: "0.8999", lowPrice24h: "0.8999" }))).toBe(false);
+    expect(looksStable(T({ lastPrice: "1.1501", highPrice24h: "1.1501", lowPrice24h: "1.1501" }))).toBe(false);
+    // range (1,01 - 1,00) / 1,0 = 1% esatto: la regola dice "sotto l'1%", quindi non scatta.
+    expect(looksStable(T({ lastPrice: "1.0", highPrice24h: "1.0100", lowPrice24h: "1.0" }))).toBe(false);
+    expect(looksStable(T({ lastPrice: "1.0", highPrice24h: "1.0099", lowPrice24h: "1.0" }))).toBe(true);
+  });
+  test("looksStable con prezzo zero: no, senza dividere per zero", () => {
+    expect(looksStable(T({ lastPrice: "0", highPrice24h: "0", lowPrice24h: "0" }))).toBe(false);
+  });
+  test("momentum arrotondato a zero (sotto 0,00005) = scartata come non positivo", async () => {
+    const m = mondo(); m.klines = { AAAUSDC: daily(35, 0.00004), BBBUSDC: daily(35, 0.00004), CCCUSDC: daily(35, 0.00004) };
+    const r = await runScout({ ...base, fetch: finto(m).f });
+    expect(r.esito).toBe("nessuna");
+    expect(r.scartate.momentum_non_positivo).toBe(3);
+  });
+  test("candela chiusa esattamente all'istante 'adesso': conta come chiusa", async () => {
+    const rows = [krow(D0 - DAY, 100), krow(D0 - 2 * DAY, 100)]; // quella di ieri chiude esattamente a D0
+    const mk = () => finto({ ...mondo(), klines: { AAAUSDC: rows } }).f;
+    const c = await fetchDailyClosed("AAAUSDC", { now: () => new Date(D0 * 1000), gapMs: 0, fetch: mk() });
+    expect(c.map((x) => x.time)).toEqual([D0 - 2 * DAY, D0 - DAY]);
+    const prima = await fetchDailyClosed("AAAUSDC", { now: () => new Date(D0 * 1000 - 1), gapMs: 0, fetch: mk() });
+    expect(prima.map((x) => x.time)).toEqual([D0 - 2 * DAY]);
+  });
+});
+
+describe("scout: limite di frequenza condiviso con il mercato", () => {
+  test("richieste dello scout e del mercato, anche in parallelo, rispettano lo stesso intervallo", async () => {
+    const gap = 80;
+    const stamps: number[] = [];
+    const f = async (url: string) => {
+      stamps.push(Date.now());
+      if (url.includes("symbol=")) return ok({ list: [{ lastPrice: "10" }] });
+      return ok({ list: [] });
+    };
+    await Promise.all([
+      runScout({ now: () => NOW, gapMs: gap, fetch: f }),
+      fetchPrice("BTCUSDC", { gapMs: gap, fetch: f }),
+      runScout({ now: () => NOW, gapMs: gap, fetch: f }),
+    ]);
+    expect(stamps.length).toBe(5); // 2 + 1 + 2
+    const sorted = [...stamps].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i]! - sorted[i - 1]!).toBeGreaterThanOrEqual(gap - 15);
   });
 });
 
@@ -246,6 +297,7 @@ describe("scout: rompilo, guasti di rete e di dati (lo scout si ferma e lo dice)
   });
   test("HTTP 429, anche con corpo non JSON", async () => {
     await stop(async () => new Response("slow down", { status: 429 }), /429/);
+    await expect(runScout({ ...base, fetch: async () => new Response("", { status: 429 }) })).rejects.toBeInstanceOf(RateLimitError);
     await stop(conMondo(mondo(), (u) => (u.includes("tickers") ? new Response("{}", { status: 429 }) : null)), /429/);
   });
   test("retCode diverso da zero e HTML al posto del JSON", async () => {
@@ -275,20 +327,30 @@ describe("scout: rompilo, guasti di rete e di dati (lo scout si ferma e lo dice)
     const m = mondo(); m.instruments.push({ baseCoin: "ZZZ", quoteCoin: "USDC", status: "Trading" });
     await stop(finto(m).f, /malformato/);
   });
-  test("candele malformate, mancanti o con errore dell'exchange per una sola coppia", async () => {
-    const m1 = mondo(); m1.klines.BBBUSDC = [["x", "1", "1", "1", "1", "1", "1"]];
-    await stop(finto(m1).f, /malformate/);
-    const m2 = mondo(); delete m2.klines.CCCUSDC;
-    await stop(finto(m2).f, /Not supported/);
-    const m3 = mondo(); m3.klines.AAAUSDC = () => ok({ category: "spot" });
-    await stop(finto(m3).f, /nessuna candela/);
+  test("candele anomale su UNA coppia (malformate, lista assente, errore dell'exchange, giorno doppio, buco): scartata come dati_candele, il giro continua", async () => {
+    const d = daily(35, 0.5); const g = daily(35, 0.5); g.splice(4, 1); // buco dentro i 7 giorni
+    const m = mondo();
+    m.klines = {
+      AAAUSDC: [["x", "1", "1", "1", "1", "1", "1"]], // malformata
+      BBBUSDC: [...d, d[3]!], // giorno doppio
+      CCCUSDC: g,
+    };
+    m.instruments.push(inst("DDD"), inst("EEE"), inst("FFF"));
+    m.tickers.push(tick("DDD"), tick("EEE"), tick("FFF"));
+    m.klines.DDDUSDC = () => ok({ category: "spot" }); // lista assente
+    // EEE: nessuna voce in klines, l'exchange risponde "Not supported symbols" (retCode 10001); FFF: buona.
+    m.klines.FFFUSDC = daily(35, 0.2);
+    const r = await runScout({ ...base, fetch: finto(m).f });
+    expect(r.scartate.dati_candele).toBe(5);
+    expect(r.candidata!.coin).toBe("FFF");
   });
-  test("candele con giorno doppio o con un buco nella finestra", async () => {
-    const m1 = mondo(); const d = daily(35, 0.5); m1.klines.AAAUSDC = [...d, d[3]!];
-    await stop(finto(m1).f, /duplicate/);
-    const m2 = mondo(); const g = daily(35, 0.5); g.splice(4, 1); // buco dentro i 7 giorni
-    m2.klines.AAAUSDC = g;
-    await stop(finto(m2).f, /buchi/);
+  test("HTTP 5xx su una coppia ferma lo scout (non e' un'anomalia dei dati di quella coppia)", async () => {
+    const m = mondo(); m.klines.AAAUSDC = () => new Response(JSON.stringify({ retCode: 10016, retMsg: "Server error" }), { status: 503 });
+    await stop(finto(m).f, /Server error/);
+  });
+  test("retCode 10006 (troppe visite) con HTTP 200: ferma lo scout come un 429", async () => {
+    const m = mondo(); m.klines.AAAUSDC = () => new Response(JSON.stringify({ retCode: 10006, retMsg: "Too many visits" }));
+    await expect(runScout({ ...base, fetch: finto(m).f })).rejects.toBeInstanceOf(RateLimitError);
   });
   test("solo la candela in corso: storia breve, non un guasto", async () => {
     const m = mondo(); m.klines.AAAUSDC = [krow(D0, 100)];

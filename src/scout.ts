@@ -1,5 +1,5 @@
 import { config } from "./config.ts";
-import { MarketError, parseKline } from "./mercato.ts";
+import { ExchangeError, MarketError, get, parseKline } from "./mercato.ts";
 import type { Candle } from "./types.ts";
 
 // Scout settimanale (ADR-0023): un filtro deterministico sulle coppie spot USDC di Bybit EU che propone una coin in più.
@@ -7,6 +7,8 @@ import type { Candle } from "./types.ts";
 // così si provano senza rete e senza orologio.
 
 export class ScoutError extends MarketError {}
+// Anomalia nelle candele di UNA coppia: la coppia si scarta (stadio "dati_candele"), lo scout non si ferma.
+export class DatiCandeleError extends ScoutError {}
 
 export type ScoutCfg = typeof config.scout;
 
@@ -16,7 +18,7 @@ export interface Ticker { symbol: string; last: number; bid: number; ask: number
 // Dove cade una coppia, nell'ordine in cui i controlli vengono fatti.
 export const STADI = [
   "gia_nel_portafoglio", "gia_osservata", "non_in_trading", "etichetta_rischio", "stablecoin",
-  "dati_mancanti", "turnover_basso", "spread_largo", "storia_breve", "momentum_non_positivo",
+  "dati_mancanti", "turnover_basso", "spread_largo", "dati_candele", "storia_breve", "momentum_non_positivo",
 ] as const;
 export type Stadio = (typeof STADI)[number];
 export type Scarti = Record<Stadio, number>;
@@ -71,8 +73,13 @@ export function parseTickers(list: unknown): Map<string, Ticker> {
 }
 
 // Rete di sicurezza per le stablecoin non in lista: range 24h stretto e prezzo vicino a un dollaro o un euro.
+// Precondizione: ticker completo (last > 0); altrimenti il rapporto non ha senso e la risposta è no.
 export const looksStable = (t: Ticker, cfg: ScoutCfg = config.scout) =>
+  t.last > 0 &&
   (t.high - t.low) / t.last < cfg.stableRangeMax && t.last >= cfg.stablePriceMin && t.last <= cfg.stablePriceMax;
+
+const isComplete = (t: Ticker) =>
+  [t.last, t.bid, t.ask, t.high, t.low, t.turnover].every(Number.isFinite) && t.last > 0 && t.bid > 0 && t.ask >= t.bid && t.high >= t.low;
 
 export interface FilterOpts { coins?: readonly string[]; osservate?: readonly string[]; quote?: string; cfg?: ScoutCfg }
 
@@ -90,22 +97,22 @@ export function filterPairs(instruments: Instrument[], tickers: Map<string, Tick
     if (i.quoteCoin !== quote) continue;
     universo++;
     const coin = i.baseCoin.toUpperCase();
-    const t = tickers.get(i.symbol);
-    const dati = t !== undefined && [t.last, t.bid, t.ask, t.high, t.low, t.turnover].every(Number.isFinite) && t.last > 0 && t.bid > 0 && t.ask >= t.bid && t.high >= t.low;
+    const raw = tickers.get(i.symbol);
+    const t = raw !== undefined && isComplete(raw) ? raw : null; // null = ticker mancante o con campi inutilizzabili
     let stadio: Stadio | null = null;
     if (inPortafoglio.has(coin)) stadio = "gia_nel_portafoglio";
     else if (osservate.has(coin)) stadio = "gia_osservata";
     else if (i.status !== "Trading") stadio = "non_in_trading";
     else if (i.stTag === "1" || i.innovation === "1") stadio = "etichetta_rischio";
     else if (stable.has(coin)) stadio = "stablecoin";
-    else if (!dati) stadio = "dati_mancanti";
-    else if (looksStable(t!, cfg)) stadio = "stablecoin";
-    else if (t!.turnover < cfg.turnoverMinUsdc) stadio = "turnover_basso";
+    else if (t === null) stadio = "dati_mancanti";
+    else if (looksStable(t, cfg)) stadio = "stablecoin";
+    else if (t.turnover < cfg.turnoverMinUsdc) stadio = "turnover_basso";
     else {
       // Arrotondato: 10,025 - 9,975 in virgola mobile fa 0,05000000000000071 e mancherebbe il bordo dei 50 punti base.
-      const spreadBp = round(((t!.ask - t!.bid) / ((t!.ask + t!.bid) / 2)) * 1e4, 6);
+      const spreadBp = round(((t.ask - t.bid) / ((t.ask + t.bid) / 2)) * 1e4, 6);
       if (spreadBp > cfg.spreadMaxBp) stadio = "spread_largo";
-      else passate.push({ symbol: i.symbol, coin, last: t!.last, turnover24h: t!.turnover, spreadBp });
+      else passate.push({ symbol: i.symbol, coin, last: t.last, turnover24h: t.turnover, spreadBp });
     }
     if (stadio) scartate[stadio]++;
   }
@@ -120,7 +127,7 @@ export function momentum(closed: Candle[], cfg: ScoutCfg = config.scout): number
   if (closed.length < cfg.minClosedDays || closed.length <= cfg.momentumDays) return null;
   const last = closed[closed.length - 1]!;
   const prev = closed[closed.length - 1 - cfg.momentumDays]!;
-  if (last.time - prev.time !== cfg.momentumDays * 86400) throw new ScoutError("candele giornaliere con buchi");
+  if (last.time - prev.time !== cfg.momentumDays * 86400) throw new DatiCandeleError("candele giornaliere con buchi");
   return round(last.close / prev.close - 1, cfg.momentumDecimals);
 }
 
@@ -158,38 +165,23 @@ export interface ScoutOpts {
   cfg?: ScoutCfg;
 }
 
-let lastRequestAt = 0;
-async function throttle(gapMs: number) {
-  const wait = lastRequestAt + gapMs - Date.now();
-  lastRequestAt = Math.max(Date.now(), lastRequestAt + gapMs);
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-}
-
-async function get(path: string, o: ScoutOpts): Promise<any> {
-  await throttle(o.gapMs ?? config.market.minRequestGapMs);
-  let res: Response;
-  try {
-    res = await (o.fetch ?? fetch)((o.baseUrl ?? config.market.baseUrl) + path, { signal: AbortSignal.timeout(o.timeoutMs ?? config.market.timeoutMs) });
-  } catch (e: any) {
-    throw new ScoutError(`rete/timeout verso l'exchange: ${e?.name ?? "errore"}`);
-  }
-  if (res.status === 429) throw new ScoutError("troppe richieste all'exchange (HTTP 429)");
-  let body: any;
-  try { body = await res.json(); } catch { throw new ScoutError(`risposta non leggibile (HTTP ${res.status})`); }
-  if (!res.ok || body?.retCode !== 0) throw new ScoutError(`exchange: ${body?.retMsg ?? "HTTP " + res.status} (codice ${body?.retCode ?? res.status})`);
-  return body.result;
-}
-
 // Candele giornaliere chiuse, dalla più vecchia. Quella in corso (apertura + 24 ore nel futuro) si scarta.
 export async function fetchDailyClosed(symbol: string, o: ScoutOpts = {}): Promise<Candle[]> {
   const cfg = o.cfg ?? config.scout;
-  const result = await get(`/v5/market/kline?category=spot&symbol=${symbol}&interval=D&limit=${cfg.klineLimit}`, o);
+  let result: any;
+  try {
+    result = await get(`/v5/market/kline?category=spot&symbol=${symbol}&interval=D&limit=${cfg.klineLimit}`, o);
+  } catch (e) {
+    // L'exchange ha risposto con un errore su questa coppia: si scarta. Rete, 429 e HTTP 5xx fermano lo scout.
+    if (e instanceof ExchangeError) throw new DatiCandeleError(`${symbol}: ${e.message}`);
+    throw e;
+  }
   const rows = result?.list;
-  if (!Array.isArray(rows)) throw new ScoutError(`nessuna candela giornaliera per ${symbol}`);
+  if (!Array.isArray(rows)) throw new DatiCandeleError(`nessuna candela giornaliera per ${symbol}`);
   const parsed = rows.map(parseKline);
-  if (parsed.some((c) => c === null)) throw new ScoutError(`candele giornaliere malformate per ${symbol}`);
+  if (parsed.some((c) => c === null)) throw new DatiCandeleError(`candele giornaliere malformate per ${symbol}`);
   const sorted = (parsed as Candle[]).sort((a, b) => a.time - b.time);
-  for (let i = 1; i < sorted.length; i++) if (sorted[i]!.time === sorted[i - 1]!.time) throw new ScoutError(`candele giornaliere duplicate per ${symbol}`);
+  for (let i = 1; i < sorted.length; i++) if (sorted[i]!.time === sorted[i - 1]!.time) throw new DatiCandeleError(`candele giornaliere duplicate per ${symbol}`);
   const nowMs = (o.now?.() ?? new Date()).getTime();
   return sorted.filter((c) => (c.time + 86400) * 1000 <= nowMs);
 }
@@ -207,7 +199,13 @@ export async function runScout(o: ScoutOpts = {}): Promise<ScoutResult> {
   const { universo, passate, scartate } = filterPairs(instruments, tickers, { coins: o.coins, osservate: o.osservate, cfg });
   const conMomentum: (Pair & { momentum7: number })[] = [];
   for (const p of passate) {
-    const m = momentum(await fetchDailyClosed(p.symbol, o), cfg);
+    let m: number | null;
+    try {
+      m = momentum(await fetchDailyClosed(p.symbol, o), cfg);
+    } catch (e) {
+      if (e instanceof DatiCandeleError) { scartate.dati_candele++; continue; }
+      throw e;
+    }
     if (m === null) scartate.storia_breve++;
     else if (!(m > 0)) scartate.momentum_non_positivo++;
     else conMomentum.push({ ...p, momentum7: m });

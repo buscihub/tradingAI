@@ -6,6 +6,10 @@ import type { Candle } from "./types.ts";
 // L'unico punto che parla con l'exchange per i dati. Endpoint pubblici: nessuna chiave, nessuna firma.
 
 export class MarketError extends Error {}
+// Limite di frequenza superato (HTTP 429 o codice 10006): chi chiama deve fermarsi, non riprovare a raffica.
+export class RateLimitError extends MarketError {}
+// L'exchange ha risposto 200 ma con un codice d'errore (es. simbolo non supportato): riguarda quella richiesta, non la rete.
+export class ExchangeError extends MarketError {}
 
 export interface MarketOpts {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
@@ -43,13 +47,14 @@ export const closedOnly = (candles: Candle[], nowMs: number, intSec: number) =>
   candles.filter((c) => (c.time + intSec) * 1000 <= nowMs);
 
 let lastRequestAt = 0;
-async function throttle(gapMs: number) {
+// Un solo stato per tutto il processo: mercato e scout condividono il limite di una richiesta al secondo.
+export async function throttle(gapMs: number) {
   const wait = lastRequestAt + gapMs - Date.now();
   lastRequestAt = Math.max(Date.now(), lastRequestAt + gapMs); // prenota il posto prima di aspettare
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 }
 
-async function get(path: string, o: MarketOpts): Promise<any> {
+export async function get(path: string, o: MarketOpts): Promise<any> {
   const m = config.market;
   await throttle(o.gapMs ?? m.minRequestGapMs);
   let res: Response;
@@ -58,10 +63,13 @@ async function get(path: string, o: MarketOpts): Promise<any> {
   } catch (e: any) {
     throw new MarketError(`rete/timeout verso l'exchange: ${e?.name ?? "errore"}`);
   }
+  if (res.status === 429) throw new RateLimitError("troppe richieste all'exchange (HTTP 429)");
   let body: any;
   try { body = await res.json(); } catch { throw new MarketError(`risposta non leggibile (HTTP ${res.status})`); }
   if (!res.ok || body?.retCode !== 0) {
-    throw new MarketError(`exchange: ${body?.retMsg ?? "HTTP " + res.status} (codice ${body?.retCode ?? res.status})`);
+    const msg = `exchange: ${body?.retMsg ?? "HTTP " + res.status} (codice ${body?.retCode ?? res.status})`;
+    if (body?.retCode === 10006) throw new RateLimitError(msg);
+    throw new (res.ok ? ExchangeError : MarketError)(msg);
   }
   return body.result;
 }

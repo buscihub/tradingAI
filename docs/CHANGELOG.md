@@ -7,6 +7,17 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ---
 
+## Fase 6 · Scout settimanale
+
+### 2026-11-20 — Task 6.1: filtro deterministico dello scout (anticipo di fase, deciso dall'autore)
+- Nuovo `src/scout.ts`: dalle coppie spot USDC di Bybit EU scarta per stadio (stato e `stTag`/`innovation`, stablecoin per lista e regola, coin già in portafoglio o osservate, turnover 24h ≥ 25.000 USDC, spread ≤ 50 punti base, storia sotto 30 giorni, momentum a 7 giorni ≤ 0), poi ordina per media dei ranghi di momentum e turnover.
+- Esito: 1 candidata più 2 riserve con il motivo, oppure "nessuna" con il conteggio degli scarti per stadio. Fetch iniettato, candele giornaliere solo chiuse; errore di rete, 429, elenco paginato o dati incompleti fermano lo scout con `ScoutError`.
+- `src/config.ts`: voce `scout` con le soglie; ADR-0023 accettata.
+- Nuovo `test/scout.test.ts` (39 test, tra cui rete, 429, elenco paginato, duplicati, campi mancanti, candela in corso, coppie con candele anomale scartate come `dati_candele`; corretto un confronto dello spread in virgola mobile). Suite: 181 test.
+- `src/mercato.ts`: `get` e `throttle` esportati e condivisi con lo scout (un solo limite di una richiesta al secondo per processo), `RateLimitError` per 429 e retCode 10006.
+
+---
+
 ## Fase 3 · Portafoglio e verdetto
 
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3

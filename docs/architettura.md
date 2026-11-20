@@ -54,10 +54,11 @@ Gli altri sono della Fase 0, archiviata.
 | `notify.ts` | Telegram, console e memoria (per i test). Non blocca mai la sveglia |
 | `log.ts` | log su file per sveglia; `redact` toglie le chiavi registrate da ogni testo |
 | `status.ts` | testo di stato e pagina HTML in sola lettura sulla porta 8787 |
-| `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo. |
+| `mercato.ts` | dati cripto da Bybit EU (endpoint pubblici di `api.bybit.eu`, ADR-0013): candele chiuse, aggiornamento incrementale su file, una richiesta al secondo (`get` e `throttle` esportati, un solo limite per processo, condiviso con `scout.ts`; `RateLimitError` per 429 e retCode 10006). |
 | `indicatori.ts` | indicatori tecnici come funzioni pure sulle candele chiuse: medie mobili semplice ed esponenziale, RSI di Wilder, rapporto di volume, incrocio tra due serie. Dati insufficienti o non finiti danno `null`, mai `NaN`. |
 | `strategia.ts` | parametri della strategia (ADR-0015): tipo `Strategia`, `parseStrategia` pura con validazione a mano (l'errore nomina il campo), `caricaStrategia` che rilegge `config/strategia.json` a ogni chiamata. La leva non è nel file. Ingresso e uscita li applica `valuta()`, i costi il portafoglio (3.1, ADR-0016); perdita giornaliera e posizioni massime il ciclo (Fase 4). |
 | `valutatore.ts` | `valuta(mercato, candele, posizione, strategia)` pura (ADR-0016): senza posizione valuta l'ingresso (RSI, incrocio delle medie, volume, tutti e tre), con posizione l'uscita sulla chiusura (stop, presa di profitto, tempo). Dà un `Segnale` con motivo e condizioni misurate, o `null`; il netto stimato dopo i costi è solo informativo. |
+| `scout.ts` | lo scout settimanale (ADR-0023): `runScout` filtra le coppie spot USDC con soglie in `config.scout` (turnover, spread, stablecoin, coin già osservate, momentum a 7 giorni) e dà 1 candidata + 2 riserve con il motivo, o "nessuna" con il conteggio per stadio. Fetch iniettato; errore o dati incompleti = `ScoutError`. Non ancora collegato a nessun comando. |
 | `storico.ts` | scarica tutto lo storico orario di un simbolo da Bybit EU a ritroso, in pagine da 1000 candele, e lo salva su file (`storicoDir`, `scaricaStorico`, `caricaStorico`). |
 | `misuraIngressi.ts` | `misuraIngressi` e `formattaMisura`: contano quante volte `valuta` dà "compra" sullo storico con la strategia data. Solo misura (task 3.0, comando `misura-q9`). |
 | `costi.ts` | costi del portafoglio simulato come funzioni pure: `prezzoEseguito` (slippage), `acquista`, `vendi`, `costoGiroPct` (costo di un giro completo), `validaCosti`. I tipi condivisi stanno in `types.ts`. |
@@ -105,7 +106,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 
 ## Test
 
-`bun test`: 142 test, tutti con broker, cervello e rete finti.
+`bun test`: 181 test, tutti con broker, cervello e rete finti.
 
 - `test/trader.test.ts` (27): gabbia, giro della sveglia, i dieci test del contratto, il "rompilo"
   (sei guasti, tra cui un vero `SIGKILL` dopo il primo ordine in `test/helpers/killed-wake.ts`), orari.
@@ -115,6 +116,7 @@ Ogni scrittura è atomica: file temporaneo e poi `rename`.
 - `test/strategia.test.ts` (24): lettura e validazione di `config/strategia.json`, errori che nominano il campo, quota × posizioni entro il 100%.
 - `test/valutatore.test.ts` (33): ingresso con le tre condizioni, uscite e loro priorità, soglie esatte, dati insufficienti, determinismo, argomenti non modificati.
 - `test/costi.test.ts` (10): prezzo eseguito con slippage, acquisto e vendita, costo del giro, validazione dei costi.
+- `test/scout.test.ts` (39): filtro per stadio, coppie con candele anomale scartate (`dati_candele`), limite di frequenza condiviso con `mercato.ts`, stablecoin, soglie esatte, momentum su candele chiuse, ranghi e spareggio, "nessuna" con conteggi, rete, 429, elenco paginato, duplicati, campi mancanti.
 
 ## Aggiungere un pezzo
 

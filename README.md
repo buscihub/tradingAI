@@ -9,7 +9,7 @@ Non è consulenza finanziaria.
 
 **Stato**
 - Fase 1 fatta: candele orarie da Bybit (`src/mercato.ts`).
-- Fase 2 fatta: indicatori (`src/indicatori.ts`), parametri in `config/strategia.json` letti da `src/strategia.ts`,
+- Fase 2 fatta: indicatori (`src/indicatori.ts`), filtro di regime in `config/strategia.json` letto da `src/strategia.ts` (la strategia di partenza, per `misura-q9`, sta in `config/strategia-partenza.json`),
   valutatore `src/valutatore.ts` che da candele e parametri produce un segnale. Il valutatore **non è ancora collegato
   al ciclo**: arriva con le Fasi 3-4. Prossima: Fase 3, portafoglio simulato e verdetto.
 - Piano completo: [DESIGN_DOC §5](docs/DESIGN_DOC.md).
@@ -23,7 +23,7 @@ in fondo a questa pagina.
 - Il valutatore è una funzione pura: stesse candele e stessa configurazione danno sempre lo stesso segnale.
 - I costi (commissione e slippage) li applica solo il portafoglio, in un posto solo ([ADR-0016](docs/adr/0016-valutatore-chiusura-costi-nel-portafoglio.md)).
 - Le uscite (stop, presa di profitto, tempo) guardano la chiusura della candela, non il massimo e il minimo.
-- 142 test offline, senza rete né chiavi.
+- 195 test offline, senza rete né chiavi.
 
 **Documentazione**: [come funziona](docs/come-funziona.md) (senza codice) · [architettura](docs/architettura.md) ·
 [specifica e tabella di marcia](docs/DESIGN_DOC.md) · [decisioni (ADR)](docs/adr/) · [changelog](docs/CHANGELOG.md)
@@ -34,13 +34,14 @@ in fondo a questa pagina.
 bun test                          # tutti i test, offline
 bun run once --fake --slot 1540   # sveglia di prova della Fase 0, tutto finto
 bun run status --fake             # stato riassunto
+bun run misura-q9 --fake          # conteggio dei "compra" della strategia di partenza, dati inventati
 ```
 
 Non servono chiavi né rete. Per ora il laboratorio cripto si prova con i test: nessun comando lo lancia ancora.
 
 ## Limiti che conosco
 
-- **Q9, la strategia entra mai?** Con i parametri di partenza nessun "compra" su circa 81.000 valutazioni su serie casuali:
+- **Q9, la strategia di partenza entra mai?** Con i suoi parametri (`config/strategia-partenza.json`) nessun "compra" su circa 81.000 valutazioni su serie casuali:
   quando la EMA 9 incrocia la 21 verso l'alto l'RSI non scende sotto 48,8. Va verificato sui dati veri prima del verdetto;
   i parametri non si toccano prima ([DESIGN_DOC §7](docs/DESIGN_DOC.md)).
 - **Slippage 0,10% solo stimato**: viene dal libro sottile di Bybit EU, non è misurato su ordini veri.

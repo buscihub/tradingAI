@@ -28,11 +28,17 @@ Si usano solo candele già chiuse: un'ora in corso non è ancora un dato.
 - **Volume**: quanta moneta è stata scambiata. Si compra solo se ce n'è più del solito, perché un movimento con pochi scambi
   è poco affidabile.
 
-Per comprare devono valere **tutte e tre** le condizioni insieme.
+Per comprare devono valere **tutte e tre** le condizioni insieme. Questa è la **strategia di partenza**: oggi resta nel file
+`config/strategia-partenza.json` e serve solo a `misura-q9`.
+
+La strategia in uso (`config/strategia.json`) è il **filtro di regime**: si compra se il prezzo è almeno il 2% sopra la sua media
+mobile a 720 ore e Bitcoin non è in un periodo di ribasso; si vende se scende almeno il 2% sotto la media o perde il 15%
+dall'acquisto. Niente presa di profitto né uscita a tempo. Se il regime di Bitcoin non si può calcolare per mancanza di storico,
+non si compra. È un'ipotesi da verificare su dati futuri.
 
 ## Quando si esce
 
-Con una posizione aperta il sistema controlla tre uscite:
+Con una posizione aperta il sistema controlla le uscite attive nel file (la strategia di partenza ne ha tre):
 
 - **Stop**: se il prezzo scende del 6% dal prezzo d'acquisto, si vende per limitare la perdita.
 - **Presa di profitto**: se sale dell'8%, si vende e si incassa.

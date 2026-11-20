@@ -9,6 +9,14 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-18 — Task 3.0d: filtro di regime nel file della strategia e nel valutatore
+
+- `config/strategia.json` passa al filtro di ADR-0019: ingresso `sopraEma` (EMA 720, margine 2%, regime BTC su 4.800/8.760 candele), stop 15%, uscita sotto la EMA 720 con margine 2%, presa di profitto e uscita a tempo a `null`. Nuovo `config/strategia-partenza.json` con la strategia di partenza (RSI, incrocio, volume, 6%/8%/48 ore).
+- `src/strategia.ts`: ingresso a varianti scelte dal campo `tipo`; uscite tutte obbligatorie ma annullabili (`null`), campo assente = errore. Minimi `marginePct` ≥ 0,1 e `stopPct` ≥ 1; due limiti per i periodi (500 per gli indicatori della strategia di partenza, 20.000 per regime ed EMA); chiave ripetuta nello stesso oggetto del file = errore.
+- `src/valutatore.ts`: `valuta` ha un quinto argomento `contesto` con le candele di BTC; nuova funzione pura `regimeBtc`; regime non calcolabile = nessun ingresso. Con posizione aperta, EMA d'uscita non calcolabile = errore che ferma il ciclo. Ordine delle uscite: stop, presa di profitto, sotto la EMA, tempo. Il rientro dopo uno stop (chiusura ancora sopra la EMA) è documentato nel codice.
+- `src/misuraIngressi.ts` e `src/cli.ts` (solo `misura-q9`): leggono `config/strategia-partenza.json`. `src/cli.ts` carica `src/secrets.ts` solo senza `--fake`: la sveglia finta e `misura-q9 --fake` girano senza secrets. Script `misura-q9` in `package.json`.
+- Test: `test/strategia.test.ts` (45), `test/valutatore.test.ts` (64), `test/misuraIngressi.test.ts` (8); suite intera a 195 test.
+
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 
 - `docs/DESIGN_DOC.md`: nuove righe 3.0c, 3.0d e 3.5 nel §5.1 (nessuna spuntata); ADR-0020…0023 prenotati nel §6.

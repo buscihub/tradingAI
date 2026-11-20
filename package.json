@@ -9,6 +9,7 @@
     "schedule": "bun run src/cli.ts schedule",
     "status": "bun run src/cli.ts status",
     "reconcile": "bun run src/cli.ts reconcile",
+    "misura-q9": "bun run src/cli.ts misura-q9",
     "demo:1": "bun run src/demo.ts 1",
     "demo:2": "bun run src/demo.ts 2",
     "demo:3": "bun run src/demo.ts 3",

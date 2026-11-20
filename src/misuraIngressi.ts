@@ -1,5 +1,5 @@
 import { emaSerie, incrocio, rapportoVolume, rsi, smaSerie } from "./indicatori.ts";
-import type { Strategia } from "./strategia.ts";
+import type { IngressoRsiIncrocio, Strategia } from "./strategia.ts";
 import type { Candle } from "./types.ts";
 import { fmt, valuta } from "./valutatore.ts";
 
@@ -40,9 +40,19 @@ export type Misura = {
   rsiAgliIncroci: RsiAgliIncroci;
 };
 
+// La misura vale solo per la strategia di partenza (config/strategia-partenza.json, ADR-0021): le condizioni contate
+// sono le sue, e senza le candele di BTC il regime non si calcola. Un'altra variante è un errore di chi chiama.
+function ingressoPartenza(s: Strategia): IngressoRsiIncrocio {
+  if (s.ingresso.tipo !== "rsiIncrocio") {
+    throw new Error(`misuraIngressi: misura solo la variante "rsiIncrocio", trovata "${s.ingresso.tipo}"`);
+  }
+  if (s.ingresso.regimeBtc !== null) throw new Error("misuraIngressi: misura solo la strategia senza regime di BTC");
+  return s.ingresso;
+}
+
 export function misuraIngressi(mercato: string, candele: readonly Candle[], s: Strategia, finestra: number): Misura {
   if (!Number.isInteger(finestra) || finestra < 2) throw new Error(`misuraIngressi: finestra non valida: ${finestra}`);
-  const { rsi: confRsi, medie, volume } = s.ingresso;
+  const { rsi: confRsi, medie, volume } = ingressoPartenza(s);
   const serie = medie.tipo === "ema" ? emaSerie : smaSerie;
   const m: Misura = {
     mercato, candele: candele.length, da: candele[0]?.time ?? null, a: candele.at(-1)?.time ?? null,
@@ -101,7 +111,7 @@ const giorno = (sec: number | null) => (sec === null ? "—" : new Date(sec * 10
 
 // Testo per il terminale: i numeri che l'autore legge per rispondere a Q9.
 export function formattaMisura(m: Misura, s: Strategia): string {
-  const { rsi: confRsi, medie, volume } = s.ingresso;
+  const { rsi: confRsi, medie, volume } = ingressoPartenza(s);
   const pct = (n: number) => (m.valutabili > 0 ? ` (${fmt((n / m.valutabili) * 100, 2)}%)` : "");
   const x = m.rsiAgliIncroci;
   const righe = [

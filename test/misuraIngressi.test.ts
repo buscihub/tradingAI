@@ -6,11 +6,13 @@ import type { Candle } from "../src/types.ts";
 // Stessa strategia corta di valutatore.test.ts: le serie si verificano a mano.
 const strategia = parseStrategia({
   ingresso: {
+    tipo: "rsiIncrocio",
     rsi: { periodo: 14, sotto: 32 },
     medie: { tipo: "sma", breve: 2, lunga: 3 },
     volume: { periodo: 2, minimoRapporto: 1.25 },
+    regimeBtc: null,
   },
-  uscita: { presaProfittoPct: 8, stopPct: 6, maxCandele: 48 },
+  uscita: { presaProfittoPct: 8, stopPct: 6, maxCandele: 48, sottoEma: null },
   rischio: { quotaCapitalePct: 33, maxPosizioni: 3, perditaMaxGiornalieraPct: 3 },
   costi: { commissionePct: 0.25, slippagePct: 0.1 },
 });
@@ -72,7 +74,7 @@ describe("misuraIngressi (Q9)", () => {
   test("deterministica, e non tocca le candele", () => {
     const dati = casuali(400);
     const copia = structuredClone(dati);
-    const s = caricaStrategia("config/strategia.json");
+    const s = caricaStrategia("config/strategia-partenza.json");
     expect(misuraIngressi("BTCUSDC", dati, s, 200)).toEqual(misuraIngressi("BTCUSDC", dati, s, 200));
     expect(dati).toEqual(copia);
   });
@@ -97,5 +99,15 @@ describe("misuraIngressi (Q9)", () => {
     expect(testo).toContain('"compra" da valuta: 1');
     expect(testo).toContain("ingresso 1970-01-01 20:00 a 14");
     expect(formattaMisura(misuraIngressi("BTCUSDC", [], strategia, 500), strategia)).toContain("nessun incrocio");
+  });
+
+  test("misura solo la strategia di partenza: il filtro di regime → errore", () => {
+    const filtro = caricaStrategia("config/strategia.json");
+    expect(() => misuraIngressi("BTCUSDC", conIngresso, filtro, 500)).toThrow('variante "rsiIncrocio"');
+    const conRegime = parseStrategia({
+      ...strategia,
+      ingresso: { ...strategia.ingresso, regimeBtc: { mediaPeriodo: 4800, variazionePeriodo: 8760 } },
+    });
+    expect(() => misuraIngressi("BTCUSDC", conIngresso, conRegime, 500)).toThrow("senza regime");
   });
 });

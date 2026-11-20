@@ -128,7 +128,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
   toccato usato una volta. Fonte e intervallo del periodo non toccato, l'eventuale deroga alla regola 2 e il rapporto con
   ADR-0019 li decide ADR-0020. Eseguita fuori dal repository; uno short eletto non entra nel ciclo operativo senza Q7 e
   un ADR nuovo
-- [ ] 3.0d Estendere `config/strategia.json` e il valutatore per il filtro di regime ADR-0019 (ADR-0021), con la strategia
+- [x] 3.0d Estendere `config/strategia.json` e il valutatore per il filtro di regime ADR-0019 (ADR-0021), con la strategia
   di partenza ancora esprimibile
 - [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)
 - [ ] 3.2 Uscite sul massimo e sul minimo della candela (A12)
@@ -205,7 +205,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0018 | Storico globale solo per la ricerca | Candele Bybit globale (USDT, da luglio 2021) per scegliere e tarare la famiglia di strategia; il ciclo operativo resta su Bybit EU (deroga limitata a ADR-0013) |
 | ADR-0019 | Filtro di regime come ipotesi per la Fase 4 | Tendenza su EMA 720 con ingressi bloccati nel ribasso, stop di protezione −15%, senza presa di profitto; il verdetto spetta ai dati futuri |
 | ADR-0020 | Prenotato · task 3.0c | Pre-registrazione della ricerca sullo short e del selettore per regime |
-| ADR-0021 | Prenotato · task 3.0d | Forma di `strategia.json` e del valutatore per il filtro di regime |
+| ADR-0021 | Il filtro di regime nel file della strategia e nel valutatore | Ingresso a varianti (`tipo`), uscite obbligatorie ma annullabili (`null`), regime di BTC passato a `valuta` come contesto, regime non calcolabile = nessun ingresso; la strategia di partenza passa a `config/strategia-partenza.json` |
 | ADR-0022 | Prenotato · task 3.1 | Prezzo d'ingresso passato al valutatore, id del segnale, file del portafoglio |
 | ADR-0023 | Prenotato · task 6.1 | Soglie dello scout settimanale |
 

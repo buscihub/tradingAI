@@ -8,7 +8,6 @@ import { ClaudeBrain, FakeBrain } from "./llm.ts";
 import { symbolOf } from "./mercato.ts";
 import { formattaMisura, misuraIngressi } from "./misuraIngressi.ts";
 import { ConsoleNotifier, TelegramNotifier } from "./notify.ts";
-import { loadSecrets } from "./secrets.ts";
 import { serveStatus, statusText } from "./status.ts";
 import { caricaStorico, scaricaStorico, storicoDir } from "./storico.ts";
 import { caricaStrategia } from "./strategia.ts";
@@ -33,6 +32,9 @@ async function buildDeps(): Promise<Deps> {
       brain: new FakeBrain(), notify: new ConsoleNotifier(), now: () => new Date(), stateDir, logDir,
     };
   }
+  // secrets.ts è ignorato da git: si carica solo senza --fake, così le prove finte (sveglia, misura-q9) girano anche in
+  // un worktree o in un clone pulito, dove il file non c'è.
+  const { loadSecrets } = await import("./secrets.ts");
   const s = await loadSecrets(ROOT);
   const missing = ["ALPACA_KEY_ID", "ALPACA_SECRET_KEY"].filter((k) => !(s as any)[k]);
   if (missing.length) {
@@ -50,7 +52,7 @@ async function buildDeps(): Promise<Deps> {
 // Task 3.0 (Q9): quante volte la strategia di partenza dà "compra" su tutto lo storico. Solo misura.
 // Senza --fake scarica dagli endpoint pubblici di Bybit EU (nessuna chiave); --riusa rilegge lo storico già scaricato.
 async function misuraQ9() {
-  const strategia = caricaStrategia(join(ROOT, "config", "strategia.json"));
+  const strategia = caricaStrategia(join(ROOT, "config", "strategia-partenza.json"));
   const dir = storicoDir(stateDir);
   const H = 3600;
   let errori = 0;

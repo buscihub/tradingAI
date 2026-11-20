@@ -51,6 +51,22 @@ export const config = {
     timeoutMs: 10_000,
   },
 
+  // Scout settimanale: tutte le soglie sono scelte dell'autore (ADR-0023).
+  scout: {
+    turnoverMinUsdc: 25_000, // turnover 24h minimo della coppia, in USDC
+    spreadMaxBp: 50, // (ask - bid) / medio, in punti base
+    momentumDays: 7, // finestra del momentum, in candele giornaliere chiuse
+    minClosedDays: 30, // storia minima: meno candele D chiuse = coppia troppo nuova
+    klineLimit: 40, // candele D richieste per ogni sopravvissuta (compresa quella in corso)
+    momentumDecimals: 4, // arrotondamento prima del confronto
+    riserve: 2, // alternative informative dopo la candidata
+    // Lista fissa delle stablecoin + rete di sicurezza: range 24h stretto con prezzo vicino a un dollaro o un euro.
+    stablecoin: ["USDT", "USDC", "DAI", "FDUSD", "USDE", "USD1", "PYUSD", "RLUSD", "TUSD", "USDP", "USDD", "FRAX", "EURC", "EURI", "EURT"],
+    stableRangeMax: 0.01,
+    stablePriceMin: 0.9,
+    stablePriceMax: 1.15,
+  },
+
   // I numeri della strategia non stanno qui: sono in questo file, riletto a ogni giro (ADR-0015).
   // Assoluto rispetto alla radice del progetto: la sveglia (launchd, cron) può partire da un'altra cartella.
   strategiaFile: resolve(import.meta.dir, "..", "config", "strategia.json"),

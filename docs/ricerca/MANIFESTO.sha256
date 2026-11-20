@@ -15,11 +15,13 @@ e13989c01e0d76f736cf612521d48d8ee0bd915f5fc2634911036fecac631b0b  script/lab-glo
 # Task 3.0c, incarico (a), ADR-0020 (2026-11-18): codice e test del motore nuovo, registro delle prove, regola e mappa
 # congelate. Il periodo non toccato (dati-non-toccati/, 94 zip Binance) non è stato aperto: qui c'è lo sha256 del suo
 # sigillo, che a sua volta elenca lo sha256 di ogni zip (verifica con shasum -a 256 -c dentro dati-non-toccati/).
-# sha256 del codice (elenco "sha256  percorso" dei file di script/ric/): 96b5841735a684779eecdd275c56e721b3b1b92371e424cec3ea9840cfa65124
+# sha256 del codice congelato (elenco "sha256  percorso" dei file di script/ric/): 96b5841735a684779eecdd275c56e721b3b1b92371e424cec3ea9840cfa65124
+# Dopo l'ADR-0024 (2026-11-20) cambiano solo dati.ts ed esegui-non-toccato.ts (e i loro test); gli altri file coincidono
+# con congelato.json → codice_file. sha256 del codice corretto: 923043022567dfd94833eb1bfcc38e69d17780c59510ea19879df5e7275f4639
 56db9baaa33f52a6c240d25e80bcc5605c63345a3bd0feb7874b0eedac2b7521  script/ric/costi.ts
 664fc1e8ff4e790133a41b08215bec3d305dc95fbe6a06e50f3a06cff627f828  script/ric/dati-sintetici.ts
-69f3e93ee688cc8c414643cdec7e6a23c6e901df33ca39e59d3328923d6e50c1  script/ric/dati.ts
-3658be1d23a25ddff4bfb4aa700422b95cc06076afa9b87cd214a046de25f334  script/ric/esegui-non-toccato.ts
+07d355ddfd89bb858ec83ce8b01181ee550d530bfcc4703a0371b3f17cbe5e92  script/ric/dati.ts
+dfa02e81a091875ade59d07d3e4cd8fcdd5d332fa97aee0091eb1fd6d093d55b  script/ric/esegui-non-toccato.ts
 6c35dd89841dd6d9afc4c2ac68b2a16cbfe5f5b27193bb01d3c653dbb5d32719  script/ric/esegui-taratura-verifica.ts
 23276c7cf24a4eca6b9d43551cef9ef34e0587d33b4e5a4a6d8da8e006b3150a  script/ric/fetch-binance.ts
 ed7d835af73b48f0d7278b6b050df4cb6d97a8c79297b944570e897e63fbc2b0  script/ric/metriche.ts
@@ -35,8 +37,8 @@ be89cb36a73f358f517756602dc090a660844d5f89d307a778df9595fabb540f  script/ric/pro
 24265975158984b83564571723ab5d12759ab2aef73a01b155645b87f60a3b4a  test/aiuti-runner.ts
 3a15832e9f8eb570a928ee0cc06bc8269b0f31340c2b1052b3ad1f3d4d286637  test/aiuti.ts
 5a4959514b88551a37f61df4f9941b11a852663a8172a8f7146edd1040e0eb38  test/costi.test.ts
-395ae9f543fdde86a52058c1d9a58bcf2fda4c56ff8c3c93ee5f2f141d713936  test/dati.test.ts
-5ce19f5cc1aa1d55c1abc8e31a45d2f32e8458537d34cd94b8560d486d17e77d  test/esegui-non-toccato.test.ts
+69adae9356553e3638c49ede9d9b6fd913fe268fad0eb8f1338c00896015a388  test/dati.test.ts
+0fbfc49881802a1d0a36b3169b172bf62242d666a23840ad55b497012804ca2a  test/esegui-non-toccato.test.ts
 a47cb703113c4f07fa608a68770c0654df0608a64d53d14f8b119fb7ed8e8d3c  test/fetch-sintetici.test.ts
 70d9b5e298de2aefc9cc8b8313ef49caeab1f4b01834540a7dcaeb6a62e85fd2  test/metriche.test.ts
 e5b97b304e6b07477748cf8a5a07270162600902193fafa0240952df7e1a8894  test/motore.test.ts

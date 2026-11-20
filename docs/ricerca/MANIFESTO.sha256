@@ -49,8 +49,10 @@ e5b97b304e6b07477748cf8a5a07270162600902193fafa0240952df7e1a8894  test/motore.te
 df7f76c624f73b2fe650244c7ea3556b67e7130cd8236f77381f940b66707160  test/strategie.test.ts
 4f9947aaac22f451256f5671262545ccc315ae3faa0d54b3ed37a427b029d2af  dati-non-toccati/SIGILLO.sha256
 aad45ab2772e89a239a80ea8c1d12f1bbc421273896f6cf04220f77b01795471  congelato.json
-# Task 3.0c, incarico (b) (2026-11-20): esecuzione sul non toccato interrotta al caricamento dei dati (candela BTCUSDT con
-# apertura non allineata all'ora), dopo il lucchetto e prima di qualsiasi calcolo. Nessun risultato visto, nessun
-# rapporto. Lucchetto "in corso", 0 riprese; registro con gli eventi di avvio e di interruzione.
-018477c1a1f81b25f8ed1956bd5b2b43872496682617a69552aa50c942a42ebf  registro-prove.jsonl
-c6c15281f93a8fa76321a073b4c0e654905b998bf55812caacae7e8d78b60408  dati-non-toccati/LUCCHETTO.json
+# Task 3.0c, incarico (b) (2026-11-20): prima esecuzione sul non toccato interrotta al caricamento dei dati (candele con
+# apertura non allineata all'ora, febbraio 2018), dopo il lucchetto e prima di qualsiasi calcolo, nessun risultato visto.
+# Correzione con l'ADR-0024, poi un solo rilancio con --adr: completato, rapporto scritto, lucchetto "completato".
+# Il periodo non toccato è consumato. Registro con gli eventi di avvio, interruzione, rilancio e completamento.
+7c33f2e29b121b77712b1e6b7b70532647176673ae34891925e23430c1215622  registro-prove.jsonl
+ee7d0cfd79b49985310f716e95fad7b59284302c66c7e4be8257c6cbf33a9053  dati-non-toccati/LUCCHETTO.json
+ed6aa6dcd959c2eb3989d91255e72dc993add93e55c4a09c35b30c7b60cd6a58  dati-non-toccati/RAPPORTO.json

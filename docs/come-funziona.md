@@ -11,7 +11,7 @@ compra e tiene (il "buy and hold"). Solo se la risposta è sì si passa a pochi 
 ## Dove siamo
 
 Sono fatte le prime due fasi. Il sistema scarica i prezzi, calcola i segnali e sa dire "compra" o "vendi" con il motivo.
-Non esegue ancora niente: manca il portafoglio simulato e il confronto, che sono la prossima fase.
+Non esegue ancora niente: il portafoglio simulato esiste (120 USDC finti, una posizione per coin, costi compresi) ma non è collegato ai segnali; manca il confronto con il non fare niente.
 
 ## I prezzi: la candela
 

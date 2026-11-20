@@ -130,7 +130,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
   un ADR nuovo
 - [ ] 3.0d Estendere `config/strategia.json` e il valutatore per il filtro di regime ADR-0019 (ADR-0021), con la strategia
   di partenza ancora esprimibile
-- [ ] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11)
+- [x] 3.1 Portafoglio simulato: 120 USDC, al massimo una posizione per coin, circa un terzo del capitale ciascuna, costi dentro (A11) (ADR-0022)
 - [ ] 3.2 Uscite sul massimo e sul minimo della candela (A12)
 - [ ] 3.3 Tre benchmark buy and hold: solo ETH, solo BTC, un terzo ciascuna di BTC/ETH/SOL (A13, ADR-0011)
 - [ ] 3.4 Metriche (A14)
@@ -206,7 +206,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0019 | Filtro di regime come ipotesi per la Fase 4 | Tendenza su EMA 720 con ingressi bloccati nel ribasso, stop di protezione −15%, senza presa di profitto; il verdetto spetta ai dati futuri |
 | ADR-0020 | Prenotato · task 3.0c | Pre-registrazione della ricerca sullo short e del selettore per regime |
 | ADR-0021 | Prenotato · task 3.0d | Forma di `strategia.json` e del valutatore per il filtro di regime |
-| ADR-0022 | Prenotato · task 3.1 | Prezzo d'ingresso passato al valutatore, id del segnale, file del portafoglio |
+| ADR-0022 | Portafoglio: prezzo del segnale, id dalla candela, file che non si azzera | Al valutatore va il prezzo del segnale; id `AAAA-MM-GG-HHMM-MERCATO-lato` in UTC; risultato sul capitale speso; quota = min(cassa, 33% del valore); `state/portafoglio.json` atomico, corrotto = errore |
 | ADR-0023 | Prenotato · task 6.1 | Soglie dello scout settimanale |
 
 ## 7. Domande aperte

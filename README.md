@@ -11,7 +11,7 @@ Non è consulenza finanziaria.
 - Fase 1 fatta: candele orarie da Bybit (`src/mercato.ts`).
 - Fase 2 fatta: indicatori (`src/indicatori.ts`), parametri in `config/strategia.json` letti da `src/strategia.ts`,
   valutatore `src/valutatore.ts` che da candele e parametri produce un segnale. Il valutatore **non è ancora collegato
-  al ciclo**: arriva con le Fasi 3-4. Prossima: Fase 3, portafoglio simulato e verdetto.
+  al ciclo**: arriva con le Fasi 3-4. Fase 3 in corso: il portafoglio simulato (`src/portafoglio.ts`) c'è; mancano benchmark e verdetto.
 - Piano completo: [DESIGN_DOC §5](docs/DESIGN_DOC.md).
 
 **Si opera solo su Bybit** ([ADR-0008](docs/adr/0008-bybit-unica-piattaforma.md)): il trader ETF su Alpaca (Fase 0) è archiviato,
@@ -23,7 +23,7 @@ in fondo a questa pagina.
 - Il valutatore è una funzione pura: stesse candele e stessa configurazione danno sempre lo stesso segnale.
 - I costi (commissione e slippage) li applica solo il portafoglio, in un posto solo ([ADR-0016](docs/adr/0016-valutatore-chiusura-costi-nel-portafoglio.md)).
 - Le uscite (stop, presa di profitto, tempo) guardano la chiusura della candela, non il massimo e il minimo.
-- 142 test offline, senza rete né chiavi.
+- 185 test offline, senza rete né chiavi.
 
 **Documentazione**: [come funziona](docs/come-funziona.md) (senza codice) · [architettura](docs/architettura.md) ·
 [specifica e tabella di marcia](docs/DESIGN_DOC.md) · [decisioni (ADR)](docs/adr/) · [changelog](docs/CHANGELOG.md)

@@ -51,6 +51,14 @@ export const config = {
     timeoutMs: 10_000,
   },
 
+  // Portafoglio simulato (ADR-0022): il capitale serve solo a crearlo, poi vive nel file del portafoglio.
+  // Cambiarlo qui non tocca un portafoglio già esistente.
+  portafoglio: {
+    capitaleIniziale: 120, // USDC
+    // Valore minimo di un ordine (controvalore, USDC): sotto, l'apertura si rifiuta. Da verificare sul conto Bybit EU.
+    importoMinimo: 5,
+  },
+
   // I numeri della strategia non stanno qui: sono in questo file, riletto a ogni giro (ADR-0015).
   // Assoluto rispetto alla radice del progetto: la sveglia (launchd, cron) può partire da un'altra cartella.
   strategiaFile: resolve(import.meta.dir, "..", "config", "strategia.json"),

@@ -4,25 +4,61 @@ import { fmtRome } from "./time.ts";
 import type { Notifier, OperazioneChiusa } from "./types.ts";
 import { fmt, type Segnale } from "./valutatore.ts";
 
+// Tetto all'attesa tra i due tentativi: oltre questo, un retry_after di Telegram non si aspetta (la sveglia non resta ferma).
+const ATTESA_MAX_MS = 5_000;
+const dormi = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
 export class TelegramNotifier implements Notifier {
-  constructor(private token: string, private chatId: string, private log?: Logger) {}
+  private avvisatoNonConfigurato = false;
+  // `attesa` è iniettabile: i test non dormono davvero.
+  constructor(
+    private token: string, private chatId: string, private log?: Logger,
+    private attesa: (ms: number) => Promise<void> = dormi,
+  ) {}
+
   async send(text: string): Promise<void> {
     // Token o chat id mancanti: niente rete, il messaggio va nel terminale e la sveglia prosegue (A16).
     if (!this.token || !this.chatId) {
+      if (!this.avvisatoNonConfigurato) {
+        this.avvisatoNonConfigurato = true; // una volta sola per notifier, non una riga a messaggio
+        this.log?.line("telegram", "non configurato (token o chat id mancanti): i messaggi vanno solo nel terminale");
+      }
       await new ConsoleNotifier().send(text);
       return;
     }
     try {
-      const res = await fetch(`https://api.telegram.org/bot${this.token}/sendMessage`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: this.chatId, text: redact(text) }),
-        signal: AbortSignal.timeout(config.telegramTimeoutMs),
-      });
+      let res = await this.invia(text);
+      if (!res.ok && (res.status === 429 || res.status >= 500)) {
+        // Un solo nuovo tentativo: dopo, il messaggio si perde e lo dice il log.
+        const ms = await this.attesaPrima(res);
+        if (ms !== null) {
+          await this.attesa(ms);
+          res = await this.invia(text);
+        }
+      }
       if (!res.ok) this.log?.line("telegram", `risposta ${res.status}: messaggio non consegnato`);
     } catch (e: any) {
       // Se Telegram non risponde, la sveglia non si ferma: lo scriviamo nel log.
       this.log?.line("telegram", `non raggiungibile (${e?.name ?? "errore"}): messaggio non consegnato`);
     }
+  }
+
+  private invia(text: string): Promise<Response> {
+    return fetch(`https://api.telegram.org/bot${this.token}/sendMessage`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: this.chatId, text: redact(text) }),
+      signal: AbortSignal.timeout(config.telegramTimeoutMs),
+    });
+  }
+
+  // Quanto aspettare prima del secondo tentativo; null = non ritentare (attesa chiesta troppo lunga).
+  private async attesaPrima(res: Response): Promise<number | null> {
+    if (res.status !== 429) return config.notifiche.attesaRitentaMs;
+    let secondi: unknown;
+    try { secondi = (await res.json())?.parameters?.retry_after; } catch { /* corpo non JSON: attesa fissa */ }
+    if (typeof secondi !== "number" || !(secondi >= 0)) return config.notifiche.attesaRitentaMs;
+    const ms = secondi * 1000;
+    return ms > ATTESA_MAX_MS ? null : ms;
   }
 }
 
@@ -49,7 +85,12 @@ export class MemoryNotifier implements Notifier {
 // Il contatore dei giri consecutivi lo tiene il chiamante (ciclo, task 4.3): notify.ts non ha stato.
 
 const ora = (d: Date) => fmtRome(d) + " (Roma)";
-const usdc = (x: number) => (x > 0 ? "+" : "") + fmt(x, 2) + " USDC";
+// Il segno si decide sul valore già arrotondato (come fmtSegno in valutatore.ts, non esportato): +0,004 → "0", non "+0".
+const conSegno = (x: number, decimali: number) => {
+  const testo = fmt(x, decimali);
+  return testo !== "0" && x > 0 ? `+${testo}` : testo;
+};
+const usdc = (x: number) => conSegno(x, 2) + " USDC";
 
 export function formattaSegnale(s: Segnale, quando: Date): string {
   const azione = s.azione === "compra" ? "COMPRA" : "VENDI";
@@ -71,7 +112,7 @@ export function formattaErroreMercato(mercato: string, giri: number, dettaglio: 
 
 export function formattaPosizioneChiusa(o: OperazioneChiusa): string {
   return [
-    `Posizione chiusa su ${o.mercato}: ${usdc(o.risultato)} (${o.risultatoPct > 0 ? "+" : ""}${fmt(o.risultatoPct, 2)}%)`,
+    `Posizione chiusa su ${o.mercato}: ${usdc(o.risultato)} (${conSegno(o.risultatoPct, 2)}%)`,
     `Ingresso ${fmt(o.prezzoIngresso, 4)}, uscita ${fmt(o.prezzoUscita, 4)}, commissioni ${fmt(o.commissioni, 2)} USDC`,
     `Perché si è aperta: ${o.motivoIngresso}`,
     `Perché si è chiusa: ${o.motivoUscita}`,
@@ -83,8 +124,9 @@ export function formattaPosizioneChiusa(o: OperazioneChiusa): string {
 async function invia(notifier: Notifier | undefined, testo: string): Promise<void> {
   try {
     await (notifier ?? new ConsoleNotifier()).send(testo);
-  } catch {
-    // Il canale di notifica non ferma mai il ciclo.
+  } catch (e: any) {
+    // Il canale di notifica non ferma mai il ciclo, ma l'errore non sparisce: va su stderr (senza segreti).
+    console.error(redact(`notifica non inviata: ${e?.message ?? e}`));
   }
 }
 

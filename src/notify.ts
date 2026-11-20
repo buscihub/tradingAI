@@ -45,8 +45,8 @@ export class MemoryNotifier implements Notifier {
 // Ora in fuso Europe/Rome (fmtRome); numeri all'italiana con fmt, senza Intl.
 // ---------------------------------------------------------------------------------------------
 
-// Dopo quanti giri consecutivi di errore di mercato si avvisa (A16: "più di tre giri").
-export const GIRI_ERRORE_MERCATO = 3;
+// La soglia dei giri di errore di mercato (A16: "più di tre giri") sta in config.notifiche.giriErroreMercato.
+// Il contatore dei giri consecutivi lo tiene il chiamante (ciclo, task 4.3): notify.ts non ha stato.
 
 const ora = (d: Date) => fmtRome(d) + " (Roma)";
 const usdc = (x: number) => (x > 0 ? "+" : "") + fmt(x, 2) + " USDC";
@@ -98,7 +98,7 @@ export const notificaPosizioneChiusa = (n: Notifier | undefined, o: OperazioneCh
 export async function notificaErroreMercato(
   n: Notifier | undefined, mercato: string, giriConsecutivi: number, dettaglio: string, quando: Date,
 ): Promise<boolean> {
-  if (giriConsecutivi <= GIRI_ERRORE_MERCATO) return false;
+  if (giriConsecutivi <= config.notifiche.giriErroreMercato) return false;
   await invia(n, formattaErroreMercato(mercato, giriConsecutivi, dettaglio, quando));
   return true;
 }

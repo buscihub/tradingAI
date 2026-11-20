@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
-  formattaCicloAvviato, formattaCicloFermato, formattaPosizioneChiusa, formattaSegnale, GIRI_ERRORE_MERCATO,
+  formattaCicloAvviato, formattaCicloFermato, formattaPosizioneChiusa, formattaSegnale,
   MemoryNotifier, notificaCicloAvviato, notificaErroreMercato, notificaPosizioneChiusa, notificaSegnale,
   TelegramNotifier,
 } from "../src/notify.ts";
+import { config } from "../src/config.ts";
 import type { Notifier, OperazioneChiusa } from "../src/types.ts";
 import type { Segnale } from "../src/valutatore.ts";
 
@@ -55,7 +56,9 @@ describe("formati", () => {
 describe("notifiche di servizio", () => {
   test("errore di mercato: solo oltre tre giri", async () => {
     const m = new MemoryNotifier();
-    expect(await notificaErroreMercato(m, "SOLUSDC", GIRI_ERRORE_MERCATO, "timeout", quando)).toBe(false);
+    const soglia = config.notifiche.giriErroreMercato;
+    expect(soglia).toBe(3);
+    expect(await notificaErroreMercato(m, "SOLUSDC", soglia, "timeout", quando)).toBe(false);
     expect(m.messages).toHaveLength(0);
     expect(await notificaErroreMercato(m, "SOLUSDC", 4, "timeout", quando)).toBe(true);
     expect(m.messages[0]).toContain("SOLUSDC da 4 giri: timeout");

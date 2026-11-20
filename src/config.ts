@@ -59,6 +59,8 @@ export const config = {
   brokerTimeoutMs: 30_000,
   brainTimeoutMs: 120_000,
   telegramTimeoutMs: 10_000,
+  // Notifiche di servizio (4.2): si avvisa dell'errore di mercato oltre questo numero di giri consecutivi.
+  notifiche: { giriErroreMercato: 3 },
   // Un lucchetto più vecchio di così è di una sveglia morta anche se il PID esiste ancora.
   lockMaxAgeMs: 15 * 60_000,
   statusPort: 8787,

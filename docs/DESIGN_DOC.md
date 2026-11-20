@@ -159,7 +159,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - **Uscita:** le schede mostrano dati veri e il confronto con i benchmark, fedeli al mockup approvato, anche da telefono.
 
 **Fase 6 · Scout settimanale**
-- [ ] 6.1 Filtro deterministico sulle coppie spot USDC di Bybit: turnover 24h, niente stablecoin né coppie poco liquide, ordinamento per momentum e volume
+- [x] 6.1 Filtro deterministico sulle coppie spot USDC di Bybit: turnover 24h, niente stablecoin né coppie poco liquide, ordinamento per momentum e volume (anticipo di fase, deciso dall'autore; soglie in ADR-0023)
 - [ ] 6.2 La candidata della settimana entra nel simulato come osservata, con gli stessi limiti delle altre e senza budget finché l'autore non lo decide; avviso su Telegram con il motivo
 - **Uscita:** ogni settimana una candidata su Telegram, con il motivo.
 
@@ -207,7 +207,7 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0020 | Prenotato · task 3.0c | Pre-registrazione della ricerca sullo short e del selettore per regime |
 | ADR-0021 | Prenotato · task 3.0d | Forma di `strategia.json` e del valutatore per il filtro di regime |
 | ADR-0022 | Prenotato · task 3.1 | Prezzo d'ingresso passato al valutatore, id del segnale, file del portafoglio |
-| ADR-0023 | Prenotato · task 6.1 | Soglie dello scout settimanale |
+| ADR-0023 | Soglie dello scout settimanale | Turnover 24h ≥ 25.000 USDC, spread ≤ 50 punti base, momentum a 7 giorni > 0, niente stablecoin né coin già osservate; punteggio dai ranghi di momentum e turnover; una candidata più due riserve, oppure "nessuna" con il conteggio per stadio |
 
 ## 7. Domande aperte
 

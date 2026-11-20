@@ -9,6 +9,13 @@ Una voce per task chiuso (§5.1 di `DESIGN_DOC.md`): data, task, cosa è cambiat
 
 ## Fase 3 · Portafoglio e verdetto
 
+### 2026-11-20 — Task 3.0c: ricerca dello short e selettore per regime
+
+- Eseguita fuori dal repository, in `~/Progetti/traderAI-ricerca/`: nessun file di `src/` o `test/` cambia. 325 prove nel registro.
+- `docs/adr/0020-ricerca-short-e-selettore-per-regime.md` (pre-registrazione) e `docs/adr/0024-candele-non-allineate-nel-non-toccato.md` (candele Binance non allineate all'ora scartate e dichiarate); `docs/ricerca/MANIFESTO.sha256` aggiornato.
+- Esito: nessuno degli 11 short regge in taratura e verifica, nel ribasso si resta in contanti. Selettore congelato (rialzo: filtro ADR-0019; ribasso e laterale: contanti; isteresi 7 giorni): verifica +39,0%; nel periodo non toccato (Binance BTC/ETH 2018–2021) +277,8% contro +542,1% del buy and hold. Il filtro ADR-0019 da solo: +786,2%, maxDD 35,0% contro 71,3%. Deflated Sharpe del selettore 0,001 con K = 325. Periodo non toccato consumato.
+- `docs/DESIGN_DOC.md`: regola 2 con la deroga di ADR-0020, righe ADR-0020 e ADR-0024 nel §6, task 3.0c spuntato.
+
 ### 2026-11-18 — Manutenzione: prenotazione dei task e dei tipi della Fase 3
 
 - `docs/DESIGN_DOC.md`: nuove righe 3.0c, 3.0d e 3.5 nel §5.1 (nessuna spuntata); ADR-0020…0023 prenotati nel §6.

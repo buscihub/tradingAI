@@ -43,3 +43,11 @@ correggerla.
   buco.
 - Il periodo non toccato resta usabile una volta sola: questo è l'unico rilancio previsto. Ogni altra anomalia dei dati
   ferma l'esecuzione e torna all'autore.
+
+## Nota dopo l'esecuzione (2026-11-20)
+
+Aggiunta dopo il rilancio, senza cambiare la decisione. Le candele non allineate erano 43 per coin, consecutive, dal
+2018-02-09 09:28:14 al 2018-02-11 03:28:14 UTC, tutte nella finestra di riscaldamento prima del periodo misurato (dal
+2018-08-28). La correzione ha toccato `dati.ts` e, per il solo campo `rilancio_dopo_correzione` del rapporto,
+`esegui-non-toccato.ts`; gli sha256 degli altri 14 file coincidono con `congelato.json`. Il campo `pulito: true` del
+rapporto è una dichiarazione dell'autore (nessun numero visto prima), non una garanzia che il codice possa dare.

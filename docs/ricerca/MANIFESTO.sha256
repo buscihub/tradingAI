@@ -12,3 +12,47 @@ a422220d7fb4bd63b846d1902529f5502d3a9c4bae17b857a14af45030ac5dfb  script/lab-glo
 e13989c01e0d76f736cf612521d48d8ee0bd915f5fc2634911036fecac631b0b  script/lab-global6.ts
 2a077e7e2b5d7f9b1edc19ebce4cbf60129a444f511cb8236c91466429052d65  script/lab-stop.ts
 0d05e6553d9eab81069baa898221d281cc44f111c0011000f667ceb1f4958123  risultati-global.json
+# Task 3.0c, incarico (a), ADR-0020 (2026-11-18): codice e test del motore nuovo, registro delle prove, regola e mappa
+# congelate. Il periodo non toccato (dati-non-toccati/, 94 zip Binance) non è stato aperto: qui c'è lo sha256 del suo
+# sigillo, che a sua volta elenca lo sha256 di ogni zip (verifica con shasum -a 256 -c dentro dati-non-toccati/).
+# sha256 del codice congelato (elenco "sha256  percorso" dei file di script/ric/): 96b5841735a684779eecdd275c56e721b3b1b92371e424cec3ea9840cfa65124
+# Dopo l'ADR-0024 (2026-11-20) cambiano solo dati.ts ed esegui-non-toccato.ts (e i loro test); gli altri file coincidono
+# con congelato.json → codice_file. sha256 del codice corretto: 923043022567dfd94833eb1bfcc38e69d17780c59510ea19879df5e7275f4639
+56db9baaa33f52a6c240d25e80bcc5605c63345a3bd0feb7874b0eedac2b7521  script/ric/costi.ts
+664fc1e8ff4e790133a41b08215bec3d305dc95fbe6a06e50f3a06cff627f828  script/ric/dati-sintetici.ts
+07d355ddfd89bb858ec83ce8b01181ee550d530bfcc4703a0371b3f17cbe5e92  script/ric/dati.ts
+dfa02e81a091875ade59d07d3e4cd8fcdd5d332fa97aee0091eb1fd6d093d55b  script/ric/esegui-non-toccato.ts
+6c35dd89841dd6d9afc4c2ac68b2a16cbfe5f5b27193bb01d3c653dbb5d32719  script/ric/esegui-taratura-verifica.ts
+23276c7cf24a4eca6b9d43551cef9ef34e0587d33b4e5a4a6d8da8e006b3150a  script/ric/fetch-binance.ts
+ed7d835af73b48f0d7278b6b050df4cb6d97a8c79297b944570e897e63fbc2b0  script/ric/metriche.ts
+de15c3327e5e2f1976a8b3f875a5af8502ec7f70303e73bb9f6d6a35db5a9825  script/ric/motore.ts
+f5fd753d8035131e68e0b2954febbdc00810324b965a2339907d22c37765eb63  script/ric/prova-generale.ts
+be89cb36a73f358f517756602dc090a660844d5f89d307a778df9595fabb540f  script/ric/prove.ts
+1fa239376453d1e1d904f388f602e6d597fd32905f385b3b664a694ecd58032c  script/ric/regimi.ts
+69d00f0c96279d0771e0b90b4e1abb62138351cbb28e5ea2b33a3df86d5ae963  script/ric/registro.ts
+708da2b8b118697553b1b5b9c1ff3e5072ac1a86eff2dc08ae5a0315ee0b331b  script/ric/selettore.ts
+28720ead283f272cbae1c083152248243ab0eb056d6ea58120a6322958b3e1cd  script/ric/sigillo.ts
+4472de2dbb5d74d655d398f9e08637e8a25a67cfadee8c9d84ff1578f067656c  script/ric/strategie.ts
+34bf956f52f21050f79147353dd886035b046f1ad5d8fe1fb834dd7162d2d170  script/ric/zip.ts
+24265975158984b83564571723ab5d12759ab2aef73a01b155645b87f60a3b4a  test/aiuti-runner.ts
+3a15832e9f8eb570a928ee0cc06bc8269b0f31340c2b1052b3ad1f3d4d286637  test/aiuti.ts
+5a4959514b88551a37f61df4f9941b11a852663a8172a8f7146edd1040e0eb38  test/costi.test.ts
+69adae9356553e3638c49ede9d9b6fd913fe268fad0eb8f1338c00896015a388  test/dati.test.ts
+0fbfc49881802a1d0a36b3169b172bf62242d666a23840ad55b497012804ca2a  test/esegui-non-toccato.test.ts
+a47cb703113c4f07fa608a68770c0654df0608a64d53d14f8b119fb7ed8e8d3c  test/fetch-sintetici.test.ts
+70d9b5e298de2aefc9cc8b8313ef49caeab1f4b01834540a7dcaeb6a62e85fd2  test/metriche.test.ts
+e5b97b304e6b07477748cf8a5a07270162600902193fafa0240952df7e1a8894  test/motore.test.ts
+4bfafae771447bdd150520df6cfa58fb22bfbf13630184256864650cb7f938e4  test/regimi.test.ts
+9b911828456595d89c4e2491d0fbb58a6f09091afa9f642bd92a4372770c019c  test/rompilo-esegui-non-toccato.test.ts
+38f854c34fa33fe9e1a8cd8f5df9e025bebd6dd18f219f51c213747d494019d1  test/selettore.test.ts
+1267bdc92b983513236ba6c3b5100624f4ac140af2c122077114a5854018f9a5  test/sigillo-registro.test.ts
+df7f76c624f73b2fe650244c7ea3556b67e7130cd8236f77381f940b66707160  test/strategie.test.ts
+4f9947aaac22f451256f5671262545ccc315ae3faa0d54b3ed37a427b029d2af  dati-non-toccati/SIGILLO.sha256
+aad45ab2772e89a239a80ea8c1d12f1bbc421273896f6cf04220f77b01795471  congelato.json
+# Task 3.0c, incarico (b) (2026-11-20): prima esecuzione sul non toccato interrotta al caricamento dei dati (candele con
+# apertura non allineata all'ora, febbraio 2018), dopo il lucchetto e prima di qualsiasi calcolo, nessun risultato visto.
+# Correzione con l'ADR-0024, poi un solo rilancio con --adr: completato, rapporto scritto, lucchetto "completato".
+# Il periodo non toccato è consumato. Registro con gli eventi di avvio, interruzione, rilancio e completamento.
+7c33f2e29b121b77712b1e6b7b70532647176673ae34891925e23430c1215622  registro-prove.jsonl
+ee7d0cfd79b49985310f716e95fad7b59284302c66c7e4be8257c6cbf33a9053  dati-non-toccati/LUCCHETTO.json
+ed6aa6dcd959c2eb3989d91255e72dc993add93e55c4a09c35b30c7b60cd6a58  dati-non-toccati/RAPPORTO.json

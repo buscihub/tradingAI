@@ -30,7 +30,7 @@ Fase 7; leva oltre 2x (ADR-0010).
 1. **Solo simulato finché il verdetto non è positivo.** Il passaggio ai soldi veri è la Fase 9 e richiede l'uscita della
    Fase 7. Il codice della Fase 0 resta bloccato sull'endpoint paper di Alpaca e non si usa per operare.
 2. **Un'unica piattaforma: Bybit** (ADR-0008). Dati dagli endpoint pubblici di Bybit EU (`api.bybit.eu`, ADR-0013;
-   unica eccezione, lo storico globale per la sola ricerca, ADR-0018), ordini (Fase 9) dall'API v5 spot.
+   uniche eccezioni, per la sola ricerca: lo storico globale, ADR-0018, e lo storico Binance BTC/ETH 2017–2021 come periodo non toccato, ADR-0020), ordini (Fase 9) dall'API v5 spot.
 3. **Le regole decidono, il modello propone** (ADR-0009, ADR-0014): il segnale nasce da una funzione pura e
    deterministica; il modello può proporre operazioni o miglioramenti solo dentro le regole, e ogni uscita dalle regole
    richiede l'approvazione esplicita dell'autore. Non cambia parametri da solo.
@@ -123,7 +123,7 @@ da adattare: `lib/*.js` → `src/*.ts`, Next/npm → Bun senza dipendenze, varia
 - [x] 3.0b Ricerca della strategia su storico Bybit globale (ADR-0018): candele orarie BTC/ETH/SOL USDT, cinque famiglie
   più varianti per il ribasso, doppio costo, regimi, taratura e verifica separate. Eseguita fuori dal repository
   (`~/Progetti/traderAI-ricerca/`); esito: ipotesi del filtro di regime, ADR-0019
-- [ ] 3.0c Ricerca dello short a margine e combinazione long/short/contanti per regime (ADR-0020, da scrivere prima di
+- [x] 3.0c Ricerca dello short a margine e combinazione long/short/contanti per regime (ADR-0020, da scrivere prima di
   qualsiasi test): famiglie short a lista fissa, elezione sulla sola taratura, selettore a regole fisse, un periodo non
   toccato usato una volta. Fonte e intervallo del periodo non toccato, l'eventuale deroga alla regola 2 e il rapporto con
   ADR-0019 li decide ADR-0020. Eseguita fuori dal repository; uno short eletto non entra nel ciclo operativo senza Q7 e
@@ -204,10 +204,11 @@ Indice. Ogni riga è un file in `docs/adr/NNNN-titolo.md`, scritto sul modello `
 | ADR-0017 | Design con Claude Design nella Fase 5 | Design system, schede anche da telefono e messaggi Telegram in Claude Design; nel repository un solo file HTML |
 | ADR-0018 | Storico globale solo per la ricerca | Candele Bybit globale (USDT, da luglio 2021) per scegliere e tarare la famiglia di strategia; il ciclo operativo resta su Bybit EU (deroga limitata a ADR-0013) |
 | ADR-0019 | Filtro di regime come ipotesi per la Fase 4 | Tendenza su EMA 720 con ingressi bloccati nel ribasso, stop di protezione −15%, senza presa di profitto; il verdetto spetta ai dati futuri |
-| ADR-0020 | Prenotato · task 3.0c | Pre-registrazione della ricerca sullo short e del selettore per regime |
+| ADR-0020 | Ricerca sullo short e selettore per regime, pre-registrati | Short a margine, selettore per regime a regole fisse e periodo non toccato (Binance BTC/ETH, dati 2017–2021, misurato da agosto 2018; deroga alla regola 2 solo per la ricerca); esito: nessuno short regge, ribasso = contanti, selettore sotto il buy and hold |
 | ADR-0021 | Prenotato · task 3.0d | Forma di `strategia.json` e del valutatore per il filtro di regime |
 | ADR-0022 | Prenotato · task 3.1 | Prezzo d'ingresso passato al valutatore, id del segnale, file del portafoglio |
 | ADR-0023 | Prenotato · task 6.1 | Soglie dello scout settimanale |
+| ADR-0024 | Candele non allineate nel non toccato | Le candele Binance non allineate all'ora sono scartate e dichiarate, poi rilancio dopo la correzione (ADR-0020) |
 
 ## 7. Domande aperte
 

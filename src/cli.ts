@@ -8,7 +8,6 @@ import { ClaudeBrain, FakeBrain } from "./llm.ts";
 import { symbolOf } from "./mercato.ts";
 import { formattaMisura, misuraIngressi } from "./misuraIngressi.ts";
 import { ConsoleNotifier, TelegramNotifier } from "./notify.ts";
-import { loadSecrets } from "./secrets.ts";
 import { serveStatus, statusText } from "./status.ts";
 import { caricaStorico, scaricaStorico, storicoDir } from "./storico.ts";
 import { caricaStrategia } from "./strategia.ts";
@@ -33,6 +32,9 @@ async function buildDeps(): Promise<Deps> {
       brain: new FakeBrain(), notify: new ConsoleNotifier(), now: () => new Date(), stateDir, logDir,
     };
   }
+  // secrets.ts è ignorato da git: si carica solo senza --fake, così le prove finte (sveglia, misura-q9) girano anche in
+  // un worktree o in un clone pulito, dove il file non c'è.
+  const { loadSecrets } = await import("./secrets.ts");
   const s = await loadSecrets(ROOT);
   const missing = ["ALPACA_KEY_ID", "ALPACA_SECRET_KEY"].filter((k) => !(s as any)[k]);
   if (missing.length) {

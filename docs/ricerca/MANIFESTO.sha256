@@ -46,5 +46,9 @@ e5b97b304e6b07477748cf8a5a07270162600902193fafa0240952df7e1a8894  test/motore.te
 1267bdc92b983513236ba6c3b5100624f4ac140af2c122077114a5854018f9a5  test/sigillo-registro.test.ts
 df7f76c624f73b2fe650244c7ea3556b67e7130cd8236f77381f940b66707160  test/strategie.test.ts
 4f9947aaac22f451256f5671262545ccc315ae3faa0d54b3ed37a427b029d2af  dati-non-toccati/SIGILLO.sha256
-04096c7e246de416af1dcc1fbecb97bcea9a2534b93f9a2ae5183470df54bf3d  registro-prove.jsonl
 aad45ab2772e89a239a80ea8c1d12f1bbc421273896f6cf04220f77b01795471  congelato.json
+# Task 3.0c, incarico (b) (2026-11-20): esecuzione sul non toccato interrotta al caricamento dei dati (candela BTCUSDT con
+# apertura non allineata all'ora), dopo il lucchetto e prima di qualsiasi calcolo. Nessun risultato visto, nessun
+# rapporto. Lucchetto "in corso", 0 riprese; registro con gli eventi di avvio e di interruzione.
+018477c1a1f81b25f8ed1956bd5b2b43872496682617a69552aa50c942a42ebf  registro-prove.jsonl
+c6c15281f93a8fa76321a073b4c0e654905b998bf55812caacae7e8d78b60408  dati-non-toccati/LUCCHETTO.json
